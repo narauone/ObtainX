@@ -39,7 +39,8 @@ class HistoryDateFormatter extends TextInputFormatter {
   ) {
     final raw = newValue.text;
     var digits = raw.replaceAll(_nonDigits, '');
-    final deleting = digits.length < oldValue.text.replaceAll(_nonDigits, '').length;
+    final deleting =
+        digits.length < oldValue.text.replaceAll(_nonDigits, '').length;
     if (digits.length > 8) return oldValue;
     if (digits.isEmpty) return TextEditingValue.empty;
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/history_calendar.dart';
+import 'package:obtainium/theme/app_segmented_button_theme.dart';
 
 void main() {
   final feb = DateTime(2024, 2, 29);
@@ -92,6 +93,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  final modes = find.descendant(
+    of: find.byType(AppSegmentedButton<bool>),
+    matching: find.byType(InkWell),
+  );
+
   Future<void> tap(WidgetTester tester, Finder target) async {
     await tester.ensureVisible(target);
     await tester.tap(target);
@@ -109,7 +115,7 @@ void main() {
     await tap(tester, find.text('3'));
     await tap(tester, find.text('2'));
     expect(selection, historySelection(null, march));
-    await tap(tester, find.text('historyDateRange'));
+    await tap(tester, modes.last);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(selection, isNull);
     expect(
@@ -144,7 +150,7 @@ void main() {
     await tester.enterText(fields.first, '29022024');
     await tester.pump();
     expect(selection, historySelection(null, feb));
-    await tap(tester, find.text('historyDateRange'));
+    await tap(tester, modes.last);
     await tester.enterText(fields.first, '02032024');
     await tester.enterText(fields.last, '29022024');
     await tester.pump();
@@ -153,7 +159,7 @@ void main() {
     await tester.enterText(fields.first, '28022024');
     await tester.pump();
     expect(selection, historySelection(DateTime(2024, 2, 28), feb));
-    await tap(tester, find.text('historySingleDate'));
+    await tap(tester, modes.first);
     expect(selection, isNull);
     expect(fields, findsOneWidget);
   });

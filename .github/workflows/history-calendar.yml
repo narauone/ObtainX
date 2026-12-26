@@ -49,7 +49,7 @@ jobs:
       - run: flutter pub get
       - run: flutter test --no-pub --reporter expanded
   apk:
-    if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[visual]') }}"
+    if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[visual]') && !contains(github.event.head_commit.message, '[tests]') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -98,7 +98,7 @@ jobs:
           path: ObtainX-Calendar-Dev2-arm64-v8a.apk
           if-no-files-found: error
   preview:
-    if: "${{ !contains(github.event.head_commit.message, '[baseline]') }}"
+    if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[tests]') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
