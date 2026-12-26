@@ -1,0 +1,84 @@
+name: ObtainX Calendar Dev
+on:
+  push:
+    branches: [dev/history-calendar-arm64]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: calendar-dev
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Check calendar and history
+        run: |
+          if test -f lib/components/history_calendar.dart; then
+            dart format lib/components/history_calendar.dart lib/pages/update_history.dart test/history_calendar_test.dart
+            git diff > formatting.patch
+            flutter analyze --no-pub lib/components/history_calendar.dart lib/pages/update_history.dart test/history_calendar_test.dart
+          fi
+          flutter test --no-pub test/*history*test.dart
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('formatting.patch') != ''
+        with:
+          name: formatting
+          path: formatting.patch
+  apk:
+    if: "${{ !contains(github.event.head_commit.message, '[baseline]') }}"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - name: Prepare Android toolchain and isolated test app
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdk" --licenses < <(yes) >/dev/null
+          "$sdk" 'ndk;28.2.13676358' 'cmake;3.22.1' 'build-tools;36.0.0'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          flutter config --android-sdk "$ANDROID_HOME" --no-analytics
+          flutter pub get
+          sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar"/' android/app/build.gradle.kts
+          sed -i 's/android:label="@string\/label"/android:label="ObtainX Calendar Dev"/' android/app/src/main/AndroidManifest.xml
+      - name: Build ARM64
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-Dev
+      - name: Sign and verify the isolated build
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk=ObtainX-Calendar-Dev-arm64-v8a.apk
+          input=$(find build/app/outputs/flutter-apk -name '*arm64*release.apk' -print -quit)
+          keytool -genkeypair -keystore "$RUNNER_TEMP/dev.jks" -alias calendar -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=ObtainX Calendar Dev"
+          apksigner sign --ks "$RUNNER_TEMP/dev.jks" --ks-pass pass:android --out "$apk" "$input"
+          apksigner verify --verbose --print-certs "$apk"
+          zipalign -c -P 16 4 "$apk"
+          aapt2 dump badging "$apk" > manifest.txt
+          grep "^package: name='dev.bikram.obtainx.calendar'" manifest.txt
+          grep "^native-code: 'arm64-v8a' *$" manifest.txt
+          grep -E '^(application-label:|sdkVersion|targetSdkVersion|launchable-activity)' manifest.txt
+          unzip -tqq "$apk"
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ObtainX-Calendar-Dev-arm64-v8a
+          path: ObtainX-Calendar-Dev-arm64-v8a.apk
+          if-no-files-found: error
