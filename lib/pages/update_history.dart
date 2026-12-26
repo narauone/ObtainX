@@ -303,17 +303,25 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
       await _loadEntries(afterClear: true, resetDates: calendar && deleted > 0);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       // Zero rows can mean another operation already removed the snapshot.
+      // This standalone page has no navigation pill. Scaffold already
+      // clears the FAB or system inset, so use the shared compact gap.
       showMessage(
         scoped || deleted != ids.length
             ? tr('historyDeletedCount', args: [locale.formatDecimal(deleted)])
             : tr('updateHistoryCleared'),
         theme: theme,
+        scaffoldHasBottomBar: true,
       );
     } on TickerCanceled {
       // The calendar was disposed while collapsing.
     } catch (_) {
       if (mounted) {
-        showMessage(tr('unexpectedError'), isError: true, theme: theme);
+        showMessage(
+          tr('unexpectedError'),
+          isError: true,
+          theme: theme,
+          scaffoldHasBottomBar: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -633,11 +641,13 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
               child: Scaffold(
                 resizeToAvoidBottomInset: false,
                 backgroundColor: scheme.surface,
+                // Keep the existing button in place during the transaction.
+                // AbsorbPointer already blocks repeat taps. A zero-size slot
+                // releases its space immediately when the last row is gone.
                 floatingActionButton:
                     groups.isNotEmpty &&
                         !draft &&
-                        !_clearing &&
-                        _loadedGeneration == _loadGeneration
+                        (_clearing || _loadedGeneration == _loadGeneration)
                     ? AppPageFab(
                         heroTag: 'update_history_clear',
                         tooltip: tr(
@@ -649,7 +659,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                             _confirmAndClearHistory(themedContext, groups),
                         child: const Icon(Icons.delete_sweep_outlined),
                       )
-                    : null,
+                    : const SizedBox.shrink(),
                 floatingActionButtonLocation:
                     FloatingActionButtonLocation.endFloat,
                 floatingActionButtonAnimator:

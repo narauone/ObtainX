@@ -7,6 +7,7 @@ import 'package:obtainium/pages/update_history.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/update_history_provider.dart';
+import 'package:obtainium/theme.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,6 +102,10 @@ void main() {
             ChangeNotifierProvider<UpdateHistoryProvider>.value(value: data),
           ],
           child: MaterialApp(
+            theme: buildObtainiumTheme(
+              ColorScheme.fromSeed(seedColor: Colors.blue),
+              null,
+            ),
             scaffoldMessengerKey: scaffoldMessengerKey,
             home: UpdateHistoryPage(filterPackageId: app, filterAppName: app),
           ),
@@ -119,6 +124,45 @@ void main() {
   Future<void> tap(WidgetTester tester, Finder target) async {
     await tester.tap(target);
     await tester.pumpAndSettle();
+  }
+
+  for (final lastRow in [false, true]) {
+    testWidgets('deletion feedback stays anchored, lastRow=$lastRow', (
+      tester,
+    ) async {
+      const bottom = 24.0;
+      tester.view.padding = FakeViewPadding(bottom: bottom);
+      tester.view.viewPadding = FakeViewPadding(bottom: bottom);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await mount(tester, calendar: true);
+      if (!lastRow) {
+        await tap(tester, expand);
+        await tap(tester, find.text('29').first);
+      }
+      await tap(tester, fab);
+      await tester.tap(find.text(lastRow ? 'Clear' : 'Delete').last);
+      final surface = find
+          .descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Material),
+          )
+          .first;
+      final safeBottom = tester.view.physicalSize.height - bottom;
+      final anchor = lastRow
+          ? safeBottom
+          : tester.getTopLeft(find.byType(FloatingActionButton)).dy;
+      var samples = 0;
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(SnackBar).evaluate().isEmpty) continue;
+        expect(tester.getBottomLeft(surface).dy, closeTo(anchor - 8, 0.1));
+        samples++;
+      }
+      expect(samples, greaterThan(5));
+      expect(fab, lastRow ? findsNothing : findsOneWidget);
+      await tester.pumpAndSettle();
+    });
   }
 
   for (final calendar in [false, true]) {

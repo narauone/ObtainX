@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 7 and Demo
+name: ObtainX Calendar Dev 8 and Demo
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -54,12 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: Dev7
-            suffix: v7
-            label: ObtainX Calendar Dev 7
-          - variant: Demo7
-            suffix: demo7
-            label: ObtainX Calendar Demo 7
+          - variant: Dev8
+            suffix: v8
+            label: ObtainX Calendar Dev 8
+          - variant: Demo8
+            suffix: demo8
+            label: ObtainX Calendar Demo 8
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +85,7 @@ jobs:
           sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.${{ matrix.suffix }}"/' android/app/build.gradle.kts
           sed -i 's/android:label="@string\/label"/android:label="${{ matrix.label }}"/' android/app/src/main/AndroidManifest.xml
       - name: Seed isolated demo database on first use
-        if: matrix.variant == 'Demo7'
+        if: matrix.variant == 'Demo8'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -96,7 +96,7 @@ jobs:
           path.write_text(src[:pos]+seed+src[pos:])
           PY
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23806
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23807
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
