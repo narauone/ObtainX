@@ -367,6 +367,12 @@ jobs:
                 await shot('confirmRange');
                 await tap(find.text('Delete').last);
                 await shot('afterRange');
+                tester.view.physicalSize=Size(width,500);
+                await shot('short');
+                expect(find.text('Select a date or range'),findsNothing);
+                expect(find.textContaining('Entries deleted'), findsOneWidget);
+                tester.view.physicalSize=Size(width,840);
+                await tester.pumpAndSettle();
                 expect(data.globalClears,0);
                 expect(data.rows.map((e)=>e.id).toList(),other);
                 expect(find.byType(Badge),findsNothing);

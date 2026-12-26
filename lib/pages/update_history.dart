@@ -351,8 +351,9 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     }
     if (!mounted) return;
     await _loadEntries(afterClear: true, resetDates: deleted > 0);
-    // A floating snackbar follows the FAB. Wait for its final position.
-    await WidgetsBinding.instance.endOfFrame;
+    // List feedback follows the FAB. Calendar feedback and the empty
+    // state share a frame so compact screens never flash the prompt.
+    if (!calendar) await WidgetsBinding.instance.endOfFrame;
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (deleted > 0 && calendar) {
       if (!page.mounted) return;
@@ -798,27 +799,33 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                       if (calendar && !_loading)
                                         M3eExpressiveSettingsCard(
                                           items: [
-                                            HistoryCalendar(
-                                              key: _calendarKey,
-                                              onDraftChanged: (draft) {
-                                                if (_hasDraft != draft) {
+                                            // The card forwards each item's key to its Material.
+                                            // Keep the calendar's state key inside that surface.
+                                            KeyedSubtree(
+                                              child: HistoryCalendar(
+                                                key: _calendarKey,
+                                                onDraftChanged: (draft) {
+                                                  if (_hasDraft != draft) {
+                                                    setState(
+                                                      () => _hasDraft = draft,
+                                                    );
+                                                  }
+                                                },
+                                                onExpandedChanged: (expanded) {
+                                                  if (expanded) {
+                                                    _notice?.close();
+                                                  }
                                                   setState(
-                                                    () => _hasDraft = draft,
+                                                    () => _calendarExpanded =
+                                                        expanded,
                                                   );
-                                                }
-                                              },
-                                              onExpandedChanged: (expanded) {
-                                                if (expanded) _notice?.close();
-                                                setState(
-                                                  () => _calendarExpanded =
-                                                      expanded,
-                                                );
-                                              },
-                                              counts: _counts,
-                                              range: _range,
-                                              reduceMotion: reduceVisualEffects,
-                                              onChanged: (range) => setState(
-                                                () => _range = range,
+                                                },
+                                                counts: _counts,
+                                                range: _range,
+                                                reduceMotion: reduceVisualEffects,
+                                                onChanged: (range) => setState(
+                                                  () => _range = range,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -848,7 +855,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                 // leave instead of drawing a label beneath it.
                                 final show =
                                     !(_calendarExpanded && awaitingDate) &&
-                                    (_notice == null || space >= 400);
+                                    (_notice == null || space >= 540);
                                 final content = show
                                     ? emptyState(illustrationSize: size)
                                     : const SizedBox.shrink();
