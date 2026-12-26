@@ -131,8 +131,8 @@ void main() {
       tester,
     ) async {
       const bottom = 24.0;
-      tester.view.padding = FakeViewPadding(bottom: bottom);
-      tester.view.viewPadding = FakeViewPadding(bottom: bottom);
+      tester.view.padding = const FakeViewPadding(bottom: bottom);
+      tester.view.viewPadding = const FakeViewPadding(bottom: bottom);
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await mount(tester, calendar: true);
