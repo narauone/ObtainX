@@ -1,0 +1,43 @@
+            // Demo build only. Seed once, in the transaction creating the database.
+            final now = DateTime.now();
+            const apps = [
+              'FlowPilot', 'Nuvio', 'Morphe MicroG', 'LinkSheet Nightly',
+              'Droid-ify', 'NewPipe', 'Fennec', 'K-9 Mail', 'AntennaPod',
+              'VLC', 'Organic Maps', 'Feeder', 'LibreTube', 'Fossify Gallery',
+              'Image Toolbox', 'LocalSend', 'Thunder', 'Material Files', 'ObtainX',
+              'Signal', 'FairEmail', 'F-Droid', 'KeePassDX', 'Aegis', 'Syncthing',
+            ];
+            final versions = List.filled(apps.length, 0);
+            final batch = db.batch();
+            for (int ago = 89; ago >= 0; ago--) {
+              if (ago % 7 == 3 || ago % 17 == 9) continue;
+              final day = DateTime(now.year, now.month, now.day - ago);
+              final count = ago == 0 ? 5 : ago % 13 == 1 ? 12 : 1 + (ago * 17 % 9);
+              final minutes = ago == 0 ? now.hour * 60 + now.minute : 1439;
+              for (int j = 0; j < count; j++) {
+                final index = (ago * 7 + j * 11 + 3) % apps.length;
+                final id = 'demo.obtainx.sample$index';
+                final old = versions[index];
+                final down = old > 2 && (ago + j) % 11 == 0;
+                final tracked = !down && old > 0 && (ago + j) % 9 == 0;
+                final install = old == 0 || (ago + 2 * j) % 21 == 0;
+                final next = old + (down && !install ? -1 : 1);
+                versions[index] = next;
+                String version(int n) => '${1 + index % 6}.${n ~/ 8}.${n % 8}';
+                final time = minutes * (j + 1) ~/ (count + 1);
+                final entry = UpdateHistoryEntry(
+                  appName: apps[index], packageId: id, listingKey: id,
+                  previousVersion: install ? null : version(old),
+                  newVersion: version(next),
+                  installedAt: DateTime(day.year,day.month,day.day,time ~/ 60,time % 60),
+                  eventType: install ? UpdateHistoryEventType.install
+                    : down ? UpdateHistoryEventType.downgrade
+                    : tracked ? UpdateHistoryEventType.trackOnly
+                    : UpdateHistoryEventType.update,
+                  trigger: (ago + j) % 3 == 0 ? UpdateHistoryTrigger.manual : UpdateHistoryTrigger.background,
+                  changeLog: 'Demo release notes for ${apps[index]} ${version(next)}. This is simulated history.',
+                );
+                batch.insert(updateHistoryTable, entry.toDbMap());
+              }
+            }
+            await batch.commit(noResult: true);

@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 3
+name: ObtainX Calendar Dev 4 and Demo
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -50,6 +50,16 @@ jobs:
       - run: flutter test --no-pub --reporter expanded
   apk:
     if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[visual]') && !contains(github.event.head_commit.message, '[tests]') }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: Dev4
+            suffix: v4
+            label: ObtainX Calendar Dev 4
+          - variant: Demo4
+            suffix: demo4
+            label: ObtainX Calendar Demo 4
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -72,30 +82,41 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           flutter config --android-sdk "$ANDROID_HOME" --no-analytics
           flutter pub get
-          sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.v3"/' android/app/build.gradle.kts
-          sed -i 's/android:label="@string\/label"/android:label="ObtainX Calendar Dev 3"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.${{ matrix.suffix }}"/' android/app/build.gradle.kts
+          sed -i 's/android:label="@string\/label"/android:label="${{ matrix.label }}"/' android/app/src/main/AndroidManifest.xml
+      - name: Seed isolated demo database on first use
+        if: matrix.variant == 'Demo4'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('lib/providers/update_history_provider.dart')
+          src = path.read_text()
+          pos = src.index('          },\n          onUpgrade:',src.index('onCreate:'))
+          seed = Path('.github/history_demo_seed.txt').read_text()
+          path.write_text(src[:pos]+seed+src[pos:])
+          PY
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-Dev3 --build-number 23802
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23803
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          apk=ObtainX-Calendar-Dev3-arm64-v8a.apk
+          apk=ObtainX-Calendar-${{ matrix.variant }}-arm64-v8a.apk
           input=$(find build/app/outputs/flutter-apk -name '*arm64*release.apk' -print -quit)
-          keytool -genkeypair -keystore "$RUNNER_TEMP/dev.jks" -alias calendar -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=ObtainX Calendar Dev 3"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/dev.jks" -alias calendar -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=${{ matrix.label }}"
           apksigner sign --ks "$RUNNER_TEMP/dev.jks" --ks-pass pass:android --out "$apk" "$input"
           apksigner verify --verbose --print-certs "$apk"
           zipalign -c -P 16 4 "$apk"
           aapt2 dump badging "$apk" > manifest.txt
-          grep "^package: name='dev.bikram.obtainx.calendar.v3'" manifest.txt
+          grep "^package: name='dev.bikram.obtainx.calendar.${{ matrix.suffix }}'" manifest.txt
           grep "^native-code: 'arm64-v8a' *$" manifest.txt
           grep -E '^(application-label:|sdkVersion|targetSdkVersion|launchable-activity)' manifest.txt
           unzip -tqq "$apk"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v6
         with:
-          name: ObtainX-Calendar-Dev3-arm64-v8a
-          path: ObtainX-Calendar-Dev3-arm64-v8a.apk
+          name: ObtainX-Calendar-${{ matrix.variant }}-arm64-v8a
+          path: ObtainX-Calendar-${{ matrix.variant }}-arm64-v8a.apk
           if-no-files-found: error
   preview:
     if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[tests]') }}"
@@ -109,7 +130,47 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
+      - name: Verify the demo store with SQLite
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('lib/providers/update_history_provider.dart')
+          src = path.read_text()
+          pos = src.index('          },\n          onUpgrade:',src.index('onCreate:'))
+          seed = Path('.github/history_demo_seed.txt').read_text()
+          path.write_text(src[:pos]+seed+src[pos:])
+          PY
+          cat > test/demo_seed_test.dart <<'DART'
+          import 'dart:io';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:obtainium/providers/update_history_provider.dart';
+          import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+          void main() {
+            test('Demo persists, filters and clears without reseeding',() async {
+              sqfliteFfiInit();
+              final dir=await Directory.systemTemp.createTemp();
+              final db=UpdateHistoryProvider(dbPath:'${dir.path}/test.db',factory:databaseFactoryFfi);
+              final rows=await db.getEntries();
+              print('Seeded ${rows.length} demo entries');
+              expect(rows.length,inInclusiveRange(300,500));
+              expect(rows.any((e)=>e.installedAt.isAfter(DateTime.now())),isFalse);
+              expect(rows.first.installedAt.difference(rows.last.installedAt).inDays,greaterThan(87));
+              expect(rows.map((e)=>e.eventType).toSet(),UpdateHistoryEventType.values.toSet());
+              expect(rows.map((e)=>e.trigger).toSet(),UpdateHistoryTrigger.values.toSet());
+              expect(await db.getEntries(query:'FlowPilot'),isNotEmpty);
+              await db.close();
+              expect((await db.getEntries()).length,rows.length);
+              await db.clear();
+              await db.close();
+              expect(await db.getEntries(),isEmpty);
+              await db.close();
+              await dir.delete(recursive:true);
+            });
+          }
+          DART
+          flutter test --no-pub test/demo_seed_test.dart --reporter expanded
       - name: Render Update History at mobile sizes
+        if: always()
         run: |
           cp "$(fc-match -f '%{file}' 'DejaVu Sans')" ui.ttf
           cp "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" icons.otf
@@ -203,6 +264,13 @@ jobs:
                 expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
                 await tester.enterText(fields.first, '06032026');
                 await shot('first');
+                await tester.enterText(fields.last, '29022027');
+                await shot('leap');
+                expect(find.text('2027 is not a leap year'),findsOneWidget);
+                await tester.enterText(fields.last, '010120');
+                await tester.testTextInput.receiveAction(TextInputAction.done);
+                await shot('partial');
+                expect(find.text('Enter a four-digit year'),findsOneWidget);
               });
             }
           }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/history_calendar.dart';
+import 'package:obtainium/pages/update_history.dart' show formatUpdateHistoryDayHeader;
 import 'package:obtainium/theme/app_segmented_button_theme.dart';
 
 void main() {
@@ -82,6 +83,65 @@ void main() {
       expect(HistoryDateFormatter.parse('29/02/2024'), DateTime(2024, 2, 29));
     },
   );
+
+  test('deletion and replacement stay within the edited segment',(){
+    final f=HistoryDateFormatter(today:DateTime(2026,12,26));
+    TextEditingValue edit(String old, int start, int end, String insert){
+      final before=TextEditingValue(text:old,selection:TextSelection(baseOffset:start,extentOffset:end));
+      return f.formatEditUpdate(before,TextEditingValue(
+        text:old.replaceRange(start,end,insert),selection:TextSelection.collapsed(offset:start+insert.length)));
+    }
+    const full='06/04/2026';
+    final deleted=edit(full,4,5,'');
+    expect(deleted.text,'06/0/2026');
+    expect(deleted.selection.extentOffset,4);
+    expect(edit(deleted.text,4,4,'5').text,'06/05/2026');
+    expect(edit(full,3,5,'').text,'06//2026');
+    expect(edit(full,3,5,'11').text,'06/11/2026');
+    expect(edit(full,1,2,'').text,'0/04/2026');
+    expect(edit(full,7,8,'').text,'06/04/226');
+    expect(edit(full,0,10,'24052026').text,'24/05/2026');
+    expect(edit(full,0,10,'').text,isEmpty);
+  });
+
+  test('Gregorian day limits and leap years through 2076 and century boundaries',(){
+    final f=HistoryDateFormatter(today:DateTime(2100,12,31));
+    for(final year in [for(int y=2026;y<=2076;y++) y,2100]){
+      for(int month=1;month<=12;month++){
+        final last=DateTime.utc(year,month+1,0).day;
+        for(int day=1;day<=31;day++){
+          final text='${day.toString().padLeft(2,'0')}/${month.toString().padLeft(2,'0')}/$year';
+          final result=f.formatEditUpdate(TextEditingValue.empty,TextEditingValue(text:text));
+          expect(result.text.isNotEmpty,day<=last && !DateTime(year,month,day).isBefore(firstHistoryDay),reason:text);
+        }
+      }
+    }
+    expect(HistoryDateFormatter.parse('29/02/2000'),DateTime(2000,2,29));
+    expect(HistoryDateFormatter.parse('29/02/2100'),isNull);
+  });
+
+  test('invalid dates provide specific feedback before checking future dates',(){
+    String? key;
+    final formatter=HistoryDateFormatter(today:DateTime(2026,12,26),onInvalid:(e)=>key=e.key);
+    for(final example in {
+      '29022027':'historyLeap','29022028':'historyFuture','30022026':'historyMonthDays',
+      '31042026':'historyMonthDays','00082026':'historyDayLimit','01132026':'historyMonthLimit',
+      '11125666':'historyFuture','05032026':'historyEarliest',
+    }.entries){
+      key=null;
+      final value=formatter.formatEditUpdate(TextEditingValue.empty,TextEditingValue(text:example.key));
+      expect(key,example.value,reason:example.key);
+      expect(value.text,isEmpty);
+    }
+  });
+
+  test('year is always shown except on today and yesterday',(){
+    final now=DateTime(2026,12,26);
+    expect(formatUpdateHistoryDayHeader(now,now:now),'updateHistoryToday');
+    expect(formatUpdateHistoryDayHeader(DateTime(2026,12,25),now:now),'updateHistoryYesterday');
+    expect(formatUpdateHistoryDayHeader(DateTime(2026,12,24),now:now),'24-12-2026');
+    expect(formatUpdateHistoryDayHeader(DateTime(2025,12,24),now:now),'24-12-2025');
+  });
 
   DateTimeRange? selection;
   Future<void> mount(
@@ -166,12 +226,13 @@ void main() {
     await mount(tester);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
     final fields = find.byType(TextField);
-    final locale = MaterialLocalizations.of(tester.element(fields.first));
     await tester.enterText(fields.first, '2903');
     await tester.pump();
     expect(tester.widget<TextField>(fields.first).controller!.text, '29/03/');
-    await tap(tester, find.byIcon(Icons.check_rounded));
-    expect(find.text(locale.invalidDateFormatLabel), findsOneWidget);
+    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton,Icons.check_rounded)).onPressed,isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('historyYear'),findsOneWidget);
     await tester.enterText(fields.first, '29032026');
     await tester.pump();
     expect(selection, historySelection(null, march));
@@ -179,7 +240,7 @@ void main() {
     await tester.enterText(fields.first, '02042026');
     await tester.enterText(fields.last, '29032026');
     await tester.pump();
-    expect(find.text(locale.invalidDateRangeLabel), findsOneWidget);
+    expect(find.text('historyEndOrder'), findsOneWidget);
     expect(selection, isNull);
     await tester.enterText(fields.first, '28032026');
     await tester.pump();
