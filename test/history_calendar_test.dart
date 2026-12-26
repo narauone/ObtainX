@@ -18,7 +18,11 @@ void main() {
   });
 
   DateTimeRange? selection;
-  Future<void> mount(WidgetTester tester, {double scale = 1, bool reduced = false}) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    double scale = 1,
+    bool reduced = false,
+  }) async {
     selection = null;
     await tester.pumpWidget(
       MaterialApp(

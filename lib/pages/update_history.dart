@@ -428,28 +428,28 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [ 
-              _buildSectionTitle(
-                formatUpdateHistoryDayHeader(group.day),
-                scheme,
-              ),
-              M3eExpressiveSettingsCard.builder(
-                colorScheme: scheme,
-                itemCount: group.entries.length,
-                itemBuilder: (index, shape, color) {
-                  final UpdateHistoryEntry entry = group.entries[index];
-                  return _UpdateHistoryRow(
-                    key: ValueKey<String>(
-                      'history-${entry.id ?? entry.dedupeKey}',
+                  children: [
+                    _buildSectionTitle(
+                      formatUpdateHistoryDayHeader(group.day),
+                      scheme,
                     ),
-                    entry: entry,
-                    shape: shape,
-                    color: color,
-                    canNavigateToApp: !_hasAppFilter,
-                    reduceVisualEffects: reduceVisualEffects,
-                  );
-                },
-              ),
+                    M3eExpressiveSettingsCard.builder(
+                      colorScheme: scheme,
+                      itemCount: group.entries.length,
+                      itemBuilder: (index, shape, color) {
+                        final UpdateHistoryEntry entry = group.entries[index];
+                        return _UpdateHistoryRow(
+                          key: ValueKey<String>(
+                            'history-${entry.id ?? entry.dedupeKey}',
+                          ),
+                          entry: entry,
+                          shape: shape,
+                          color: color,
+                          canNavigateToApp: !_hasAppFilter,
+                          reduceVisualEffects: reduceVisualEffects,
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
