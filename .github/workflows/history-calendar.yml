@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 6 and Demo
+name: ObtainX Calendar Dev 7 and Demo
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -24,11 +24,11 @@ jobs:
       - name: Check calendar and history
         run: |
           if test -f lib/components/history_calendar.dart; then
-            dart format lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
+            dart format lib/components/history_calendar.dart lib/date_time_format.dart test/history_page_test.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
             git diff > formatting.patch
-            flutter analyze --no-pub lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
+            flutter analyze --no-pub lib/components/history_calendar.dart lib/date_time_format.dart test/history_page_test.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
           fi
-          flutter test --no-pub test/*history*test.dart --reporter expanded
+          flutter test --no-pub test/*history*test.dart test/date_time_format_test.dart --reporter expanded
       - uses: actions/upload-artifact@v6
         if: always() && hashFiles('formatting.patch') != ''
         with:
@@ -54,12 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: Dev6
-            suffix: v6
-            label: ObtainX Calendar Dev 6
-          - variant: Demo6
-            suffix: demo6
-            label: ObtainX Calendar Demo 6
+          - variant: Dev7
+            suffix: v7
+            label: ObtainX Calendar Dev 7
+          - variant: Demo7
+            suffix: demo7
+            label: ObtainX Calendar Demo 7
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +85,7 @@ jobs:
           sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.${{ matrix.suffix }}"/' android/app/build.gradle.kts
           sed -i 's/android:label="@string\/label"/android:label="${{ matrix.label }}"/' android/app/src/main/AndroidManifest.xml
       - name: Seed isolated demo database on first use
-        if: matrix.variant == 'Demo6'
+        if: matrix.variant == 'Demo7'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -96,7 +96,7 @@ jobs:
           path.write_text(src[:pos]+seed+src[pos:])
           PY
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23805
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23806
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
@@ -170,305 +170,4 @@ jobs:
             });
           }
           DART
-          flutter test --no-pub test/demo_seed_test.dart --reporter expanded
-      - name: Render Update History at mobile sizes
-        if: always()
-        run: |
-          cp "$(fc-match -f '%{file}' 'DejaVu Sans')" ui.ttf
-          cp "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" icons.otf
-          cat > test/preview_history_test.dart <<'DART'
-          import 'dart:convert';
-          import 'dart:io';
-          import 'dart:typed_data';
-          import 'package:flutter/services.dart';
-          import 'package:flutter_test/flutter_test.dart';
-          import 'package:material_ui/material_ui.dart';
-          import 'package:easy_localization/easy_localization.dart';
-          import 'package:obtainium/pages/update_history.dart';
-          import 'package:obtainium/main.dart' show scaffoldMessengerKey;
-          import 'package:obtainium/components/history_dissolve.dart';
-          import 'package:obtainium/components/empty_state_illustration.dart';
-          import 'package:obtainium/providers/apps_provider.dart';
-          import 'package:obtainium/providers/settings_provider.dart';
-          import 'package:obtainium/providers/update_history_provider.dart';
-          import 'package:obtainium/theme.dart';
-          import 'package:provider/provider.dart';
-          import 'package:shared_preferences/shared_preferences.dart';
-          
-          class Data extends UpdateHistoryProvider {
-            List<UpdateHistoryEntry> rows=[];
-            @override int get revision => rows.length;
-            void seed() {
-              rows=(jsonDecode(File('demo-rows.json').readAsStringSync()) as List)
-                .map((m)=>UpdateHistoryEntry.fromDbMap(Map<String,Object?>.from(m))).toList();
-              notifyListeners();
-            }
-            @override
-            Future<List<UpdateHistoryEntry>> getEntries({
-              String? query, String? packageId, String? listingKey,
-              UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
-            }) async => rows.where((r)=>
-              (trigger==null||trigger==r.trigger) && (eventType==null||r.eventType==eventType)
-              && (query==null||query.isEmpty||r.appName.contains(query))).toList();
-            int globalClears=0;
-            @override Future<int> deleteEntries(Set<int> ids) async {
-              final before=rows.length;
-              rows=rows.where((e)=>!ids.contains(e.id)).toList();
-              notifyListeners();
-              return before-rows.length;
-            }
-            @override Future<int> clear({String? packageId,String? listingKey}) async {
-              globalClears++;
-              final n=rows.length;
-              rows=[];
-              notifyListeners();
-              return n;
-            }
-          }
-          class Labels extends AssetLoader {
-            @override
-            Future<Map<String, dynamic>> load(String path, Locale locale) async =>
-              jsonDecode(File('assets/translations/en.json').readAsStringSync());
-          }
-          void main() {
-            TestWidgetsFlutterBinding.ensureInitialized();
-            setUpAll(() async {
-              SharedPreferences.setMockInitialValues({});
-              await EasyLocalization.ensureInitialized();
-              for (final pair in {'UI': 'ui.ttf','MaterialIcons': 'icons.otf'}.entries) {
-                final loader = FontLoader(pair.key);
-                loader.addFont(Future.value(ByteData.sublistView(File(pair.value).readAsBytesSync())));
-                await loader.load();
-              }
-            });
-            for (final dark in [true,false]) {
-              testWidgets('Check real menu, calendar and illustration $dark', (tester) async {
-                final width = dark ? 384.0 : 340.0;
-                tester.view.devicePixelRatio = 1;
-                tester.view.physicalSize = Size(width, 840);
-                final data=Data();
-                final settings = SettingsProvider()..prefs = await SharedPreferences.getInstance();
-                await tester.pumpWidget(
-                  EasyLocalization(supportedLocales: const [Locale('en')], startLocale: const Locale('en'),
-                    path: 'assets/translations', assetLoader: Labels(),
-                    child: Builder(builder: (c) => MultiProvider(providers:[
-                      ChangeNotifierProvider<SettingsProvider>.value(value: settings),
-                      ChangeNotifierProvider<AppsProvider>(create: (_) => AppsProvider(isBg: true)),
-                      ChangeNotifierProvider<UpdateHistoryProvider>(create: (_) => data),
-                    ],child: MaterialApp(
-                      scaffoldMessengerKey: scaffoldMessengerKey,
-                      localizationsDelegates:[...c.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
-                      locale:c.locale, supportedLocales:c.supportedLocales,
-                      debugShowCheckedModeBanner: false, theme:buildObtainiumTheme(ColorScheme.fromSeed(seedColor:dark ? const Color(0xff6876af) : const Color(0xff196754),brightness:dark ? Brightness.dark : Brightness.light),'UI'),
-                      home:const UpdateHistoryPage(),
-                    )))));
-                Future<void> shot(String name) async {
-                  await tester.pumpAndSettle();
-                  await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/$dark-$name.png'));
-                }
-                Future<void> tap(Finder f) async {await tester.tap(f); await tester.pumpAndSettle();}
-                await shot('list');
-                await tap(find.byIcon(Icons.more_vert_rounded));
-                await shot('menu');
-                await tap(find.byIcon(Icons.calendar_month_rounded).last);
-                await shot('closed');
-                expect(find.byType(AppUpdateHistoryEmptyIllustration),findsOneWidget);
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                await shot('open');
-                await tap(find.text('15'));
-                await shot('day');
-                expect(find.byType(AppFilterEmptyIllustration), findsNothing);
-                expect(find.byType(AppUpdateHistoryEmptyIllustration), findsOneWidget);
-                final message = tester.widget<Text>(find.text('No updates on this date'));
-                expect(message.maxLines, 1);
-                expect(message.softWrap, isFalse);
-                await tap(find.text('Date range'));
-                await tap(find.text('9'));
-                await tap(find.text('18'));
-                await shot('range');
-                await tap(find.byIcon(Icons.clear_rounded));
-                final fields = find.byType(TextField);
-                await tester.enterText(fields.first, '31125666');
-                await shot('blocked');
-                expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
-                await tester.enterText(fields.first, '06032026');
-                await shot('first');
-                await tester.enterText(fields.last, '29022027');
-                await shot('leap');
-                expect(find.text('2027 is not a leap year'),findsOneWidget);
-                await tester.enterText(fields.last, '010120');
-                await tester.testTextInput.receiveAction(TextInputAction.done);
-                await shot('partial');
-                expect(find.text('Enter a four-digit year'),findsOneWidget);
-                await tester.enterText(fields.last, '30022026');
-                await shot('month');
-                expect(find.text('February 2026 has only 28 days'),findsOneWidget);
-                await tap(find.text('Single date'));
-                await tester.enterText(fields.first, '05032026');
-                await shot('early');
-                await tester.enterText(fields.first, '26122026');
-                await tester.pumpAndSettle();
-                data.seed();
-                await shot('demo');
-                expect(find.byType(Badge),findsWidgets);
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                await shot('demoCollapsed');
-                await tap(find.byIcon(Icons.clear_rounded));
-                await shot('choose');
-                expect(find.text('Select a date or range'),findsOneWidget);
-                expect(find.text('Today'),findsNothing);
-                expect(find.byIcon(Icons.delete_sweep_outlined),findsNothing);
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                await shot('chooseExpanded');
-                expect(find.text('Select a date or range'),findsNothing);
-                expect(find.byType(AppUpdateHistoryEmptyIllustration),findsNothing);
-                await tap(find.text('24').first);
-                await shot('chosen');
-                final del=find.byIcon(Icons.delete_sweep_outlined);
-                expect(del,findsOneWidget);
-                final dayRows=data.rows.where((e)=>e.installedAt.day==24&&e.installedAt.month==12).length;
-                final total=data.rows.length;
-                await tap(del);
-                await shot('confirmDay');
-                expect(find.text('Selected entries · $dayRows'),findsOneWidget);
-                await tap(find.text('Cancel').last);
-                expect(data.rows.length,total);
-                expect(find.byType(Badge), findsWidgets);
-                await tap(del);
-                await tester.tap(find.text('Delete').last);
-                await tester.pump();
-                await tester.pump(const Duration(milliseconds:240));
-                await tester.pump();
-                expect(data.rows.length,total);
-                await tester.pump(const Duration(milliseconds:520));
-                await tester.pump();
-                await tester.pump(const Duration(milliseconds:220));
-                expect(find.byType(HistoryDissolve),findsWidgets);
-                expect(find.byType(Badge),findsNothing);
-                await expectLater(find.byType(MaterialApp),matchesGoldenFile('previews/$dark-dayDissolve.png'));
-                await shot('afterDay');
-                expect(data.globalClears,0);
-                expect(data.rows.length,total-dayRows);
-                final prompt=find.text('Select a date or range');
-                final success=find.text('Entries deleted · $dayRows');
-                expect(tester.getBottomLeft(prompt).dy,lessThan(tester.getTopLeft(success).dy));
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                expect(prompt,findsNothing);
-                await tap(find.text('24').first);
-                expect(find.text('No updates on this date'),findsOneWidget);
-                expect(del,findsNothing);
-                await tap(find.text('Date range'));
-                await tap(find.text('20').first);
-                expect(del,findsNothing);
-                await tap(find.text('22').first);
-                expect(del,findsOneWidget);
-                final other=data.rows.where((e)=>e.installedAt.month!=12||e.installedAt.day<20||e.installedAt.day>22).map((e)=>e.id).toList();
-                await tap(del);
-                await shot('confirmRange');
-                await tap(find.text('Delete').last);
-                await shot('afterRange');
-                tester.view.physicalSize=Size(width,500);
-                await shot('short');
-                expect(find.text('Select a date or range'),findsNothing);
-                expect(find.textContaining('Entries deleted'), findsOneWidget);
-                tester.view.physicalSize=Size(width,840);
-                await tester.pumpAndSettle();
-                expect(data.globalClears,0);
-                expect(data.rows.map((e)=>e.id).toList(),other);
-                expect(find.byType(Badge),findsNothing);
-                await tester.pump(const Duration(seconds:4));
-                await tester.pumpAndSettle();
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                await tap(find.text('Manual').first);
-                await tester.enterText(fields.first,'06032026');
-                await tester.pumpAndSettle();
-                expect(del,findsNothing);
-                await tester.enterText(fields.last,'26122026');
-                await tester.pumpAndSettle();
-                final remainingAuto=data.rows.where((r)=>r.trigger!=UpdateHistoryTrigger.manual).map((r)=>r.id).toList();
-                expect(remainingAuto,isNotEmpty);
-                await tap(del);
-                await tap(find.text('Delete').last);
-                expect(data.rows.map((r)=>r.id).toList(),remainingAuto);
-                expect(data.globalClears,0);
-                await tester.pump(const Duration(seconds:4));
-                await tester.pumpAndSettle();
-                await tap(find.text('Manual').first);
-                await tap(find.byIcon(Icons.expand_more_rounded));
-                await tester.enterText(fields.first,'06032026');
-                await tester.pumpAndSettle();
-                await tester.enterText(fields.last,'26122026');
-                await tester.pumpAndSettle();
-                await tap(del);
-                await shot('fullDates');
-                await tap(find.text('Delete').last);
-                expect(data.rows,isEmpty);
-                expect(data.globalClears,0);
-                await shot('emptyAfterDates');
-                expect(find.text('No update history yet'),findsOneWidget);
-                await tester.pump(const Duration(seconds:4));
-                await tester.pumpAndSettle();
-                data.seed();
-                await tester.pumpAndSettle();
-                await tap(find.byIcon(Icons.more_vert_rounded));
-                await tap(find.text('List').last);
-                await shot('demoList');
-                final fab=find.byIcon(Icons.delete_sweep_outlined);
-                final before=data.rows.length;
-                await tap(fab);
-                await shot('confirm');
-                await tap(find.text('Cancel').last);
-                expect(data.rows.length,before);
-                await tap(fab);
-                await tester.tap(find.text('Delete').last);
-                await tester.pump();
-                await tester.pump(const Duration(milliseconds: 250));
-                await tester.pump();
-                await tester.pump(const Duration(milliseconds: 215));
-                expect(data.rows,isEmpty);
-                expect(find.byType(HistoryDissolve),findsWidgets);
-                expect(find.text('No update history yet'),findsNothing);
-                await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/$dark-dissolve.png'));
-                await shot('cleared');
-                expect(find.byType(HistoryDissolve),findsNothing);
-                expect(find.text('No update history yet'),findsOneWidget);
-                expect(fab,findsNothing);
-                final snack=find.text('Update history cleared');
-                expect(snack,findsOneWidget);
-                final top=tester.getTopLeft(snack).dy;
-                await tester.pump(const Duration(milliseconds: 400));
-                expect(tester.getTopLeft(snack).dy,top);
-                await tester.pump(const Duration(seconds:5));
-                await tester.pumpAndSettle();
-                data.seed();
-                await tester.pumpAndSettle();
-                await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-1350));
-                await tester.pumpAndSettle();
-                final scroll = tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;
-                expect(scroll.offset, greaterThan(800));
-                tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-                addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-                await tester.pumpAndSettle();
-                await tap(fab);
-                expect(find.ancestor(of:find.byType(AlertDialog),matching:find.byType(BackdropFilter)),findsNothing);
-                await tester.tap(find.text('Delete').last);
-                for(var step=0;step<40;step++){
-                  await tester.pump(const Duration(milliseconds:20));
-                  expect(find.byType(HistoryDissolve),findsNothing);
-                }
-                expect(scroll.offset,0);
-                expect(data.rows,isEmpty);
-                expect(snack,findsOneWidget);
-                await tester.pump(const Duration(seconds:5));
-                await tester.pumpAndSettle();
-                await tester.pumpWidget(const SizedBox.shrink());
-              });
-            }
-          }
-          DART
-          flutter test --no-pub --update-goldens test/preview_history_test.dart --reporter expanded
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: rendered-history
-          path: test/previews/
+          flutter test --no-pub test/demo_seed_test.dart test/history_page_test.dart --reporter expanded

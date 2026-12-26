@@ -40,4 +40,11 @@
                 batch.insert(updateHistoryTable, entry.toDbMap());
               }
             }
+            // Exercise imported history older than the first release.
+            batch.insert(updateHistoryTable, UpdateHistoryEntry(
+              appName: 'Archive sample', packageId: 'demo.obtainx.archive',
+              listingKey: 'demo.obtainx.archive', previousVersion: '1.0',
+              newVersion: '1.1', installedAt: DateTime(2024, 2, 29, 10, 30),
+              eventType: UpdateHistoryEventType.update, trigger: UpdateHistoryTrigger.manual,
+            ).toDbMap());
             await batch.commit(noResult: true);
