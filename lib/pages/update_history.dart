@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/app_details_container.dart';
 import 'package:obtainium/components/custom_app_bar.dart';
 import 'package:obtainium/components/empty_state_illustration.dart';
+import 'package:obtainium/components/history_calendar.dart';
 import 'package:obtainium/components/ui_widgets.dart' show AppIcon, AppPageFab;
 import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/date_time_format.dart';
@@ -71,6 +72,8 @@ class UpdateHistoryPage extends StatefulWidget {
   State<UpdateHistoryPage> createState() => _UpdateHistoryPageState();
 }
 
+enum _HistoryView { list, calendar }
+
 class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
@@ -86,7 +89,10 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
   String? _activePackageIdFilter;
   String? _activeAppNameFilter;
 
-  List<UpdateHistoryEntry> _entries = const <UpdateHistoryEntry>[];
+  _HistoryView _view = _HistoryView.list;
+  DateTimeRange? _range;
+  List<({DateTime day, List<UpdateHistoryEntry> entries})> _groups = const [];
+  Map<DateTime, int> _counts = const {};
   bool _loading = true;
   int _lastSeenRevision = -1;
   int _loadGeneration = 0;
@@ -168,7 +174,8 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     );
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
-      _entries = rows;
+      _groups = groupUpdateHistoryByDate(rows);
+      _counts = {for (final group in _groups) group.day: group.entries.length};
       _loading = false;
     });
   }
@@ -373,8 +380,10 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
         MediaQuery.sizeOf(context).width >= kLargeScreenWidthBreakpoint &&
         !settingsProvider.alwaysUsePhoneLayout;
 
-    final List<({DateTime day, List<UpdateHistoryEntry> entries})> groups =
-        groupUpdateHistoryByDate(_entries);
+    final bool calendar = _view == _HistoryView.calendar;
+    final groups = calendar && _range != null
+        ? _groups.where((group) => historyDayInRange(group.day, _range))
+        : _groups;
 
     return AnimatedTheme(
       data: effectiveTheme,
@@ -443,7 +452,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
             child: Scaffold(
               resizeToAvoidBottomInset: false,
               backgroundColor: scheme.surface,
-              floatingActionButton: _entries.isNotEmpty
+              floatingActionButton: _groups.isNotEmpty
                   ? AppPageFab(
                       heroTag: 'update_history_clear',
                       tooltip: tr('clearUpdateHistory'),
@@ -470,7 +479,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                     const IgnorePointer(
                       child: Center(child: ExpressiveLoadingIndicator()),
                     )
-                  else if (groups.isEmpty)
+                  else if (groups.isEmpty && !calendar)
                     IgnorePointer(
                       child: Center(
                         child: AppEmptyState(
@@ -488,6 +497,25 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                       CustomAppBar(
                         title: tr('updateHistory'),
                         compact: true,
+                        actions: [
+                          PopupMenuButton<_HistoryView>(
+                            icon: Icon(calendar
+                                ? Icons.calendar_month_rounded
+                                : Icons.view_list_rounded),
+                            initialValue: _view,
+                            onSelected: (view) => setState(() => _view = view),
+                            itemBuilder: (_) => [
+                              for (final view in _HistoryView.values)
+                                CheckedPopupMenuItem(
+                                  value: view,
+                                  checked: _view == view,
+                                  child: Text(tr(view == _HistoryView.list
+                                      ? 'historyListView'
+                                      : 'historyCalendarView')),
+                                ),
+                            ],
+                          ),
+                        ],
                         searchWidget: searchWidget,
                         searchExpanded: _searchExpanded,
                         onSearchOpened: _searchFocusNode.requestFocus,
@@ -526,12 +554,41 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                       ? 840
                                       : double.infinity,
                                 ),
-                                child: _buildFilterRow(scheme),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    _buildFilterRow(scheme),
+                                    if (calendar && !_loading)
+                                      M3eExpressiveSettingsCard(
+                                        items: [
+                                          HistoryCalendar(
+                                            counts: _counts,
+                                            range: _range,
+                                            reduceMotion: reduceVisualEffects,
+                                            onChanged: (range) =>
+                                                setState(() => _range = range),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
+                      if (!_loading && calendar && groups.isEmpty)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 32, 16, 96),
+                            child: Text(
+                              tr(_hasActiveFilters || _range != null
+                                  ? 'updateHistoryNoMatchingEntries'
+                                  : 'updateHistoryEmpty'),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
                       if (!_loading && groups.isNotEmpty)
                         SliverSafeArea(
                           top: false,
