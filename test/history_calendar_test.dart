@@ -18,7 +18,7 @@ void main() {
   });
 
   DateTimeRange? selection;
-  Future<void> mount(WidgetTester tester, {double scale = 1}) async {
+  Future<void> mount(WidgetTester tester, {double scale = 1, bool reduced = false}) async {
     selection = null;
     await tester.pumpWidget(
       MaterialApp(
@@ -34,7 +34,7 @@ void main() {
                     return HistoryCalendar(
                       range: selection,
                       counts: {march: 6, feb: 127},
-                      reduceMotion: true,
+                      reduceMotion: reduced,
                       onChanged: (range) => setState(() => selection = range),
                     );
                   },
@@ -110,7 +110,7 @@ void main() {
   testWidgets('large text on a narrow screen keeps badges and fields usable', (
     tester,
   ) async {
-    await mount(tester, scale: 2);
+    await mount(tester, scale: 2, reduced: true);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
     await tap(tester, find.byIcon(Icons.chevron_left_rounded));
     await tap(tester, find.text('127'));

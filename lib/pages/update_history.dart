@@ -76,6 +76,7 @@ enum _HistoryView { list, calendar }
 
 class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     with WidgetsBindingObserver {
+  final ScrollController _scroll = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
@@ -156,6 +157,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _searchFocusNode.removeListener(_onSearchFocusChanged);
+    _scroll.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -382,7 +384,9 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
 
     final bool calendar = _view == _HistoryView.calendar;
     final groups = calendar && _range != null
-        ? _groups.where((group) => historyDayInRange(group.day, _range))
+        ? _groups
+              .where((group) => historyDayInRange(group.day, _range))
+              .toList(growable: false)
         : _groups;
 
     return AnimatedTheme(
@@ -415,8 +419,16 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
               unawaited(_loadEntries());
             },
           );
-          final List<Widget> historyListContent = <Widget>[
-            for (final group in groups) ...[
+          Widget buildDay(BuildContext context, int dayIndex) {
+            final group = groups[dayIndex];
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isLargeScreen ? 840 : double.infinity,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [ 
               _buildSectionTitle(
                 formatUpdateHistoryDayHeader(group.day),
                 scheme,
@@ -438,8 +450,11 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                   );
                 },
               ),
-            ],
-          ];
+                  ],
+                ),
+              ),
+            );
+          }
 
           return PopScope(
             canPop: !_searchExpanded,
@@ -493,6 +508,7 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                       ),
                     ),
                   CustomScrollView(
+                    controller: _scroll,
                     slivers: [
                       CustomAppBar(
                         title: tr('updateHistory'),
@@ -505,7 +521,13 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                   : Icons.view_list_rounded,
                             ),
                             initialValue: _view,
-                            onSelected: (view) => setState(() => _view = view),
+                            onSelected: (view) {
+                              if (_view == view) return;
+                              // Keep the date controls visible even when switching
+                              // from far down a long history.
+                              if (_scroll.hasClients) _scroll.jumpTo(0);
+                              setState(() => _view = view);
+                            },
                             itemBuilder: (_) => [
                               for (final view in _HistoryView.values)
                                 CheckedPopupMenuItem(
@@ -603,21 +625,9 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                           top: false,
                           sliver: SliverPadding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                            sliver: SliverToBoxAdapter(
-                              child: Center(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: isLargeScreen
-                                        ? 840
-                                        : double.infinity,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: historyListContent,
-                                  ),
-                                ),
-                              ),
+                            sliver: SliverList.builder(
+                              itemCount: groups.length,
+                              itemBuilder: buildDay,
                             ),
                           ),
                         ),

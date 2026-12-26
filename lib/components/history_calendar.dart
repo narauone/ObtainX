@@ -210,14 +210,17 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                 ),
               ),
             ),
-          AnimatedSize(
-            duration: duration,
-            curve: kM3eGroupTransitionCurve,
-            alignment: Alignment.topCenter,
-            child: _expanded
-                ? _calendar(locale)
-                : const SizedBox(width: double.infinity),
-          ),
+          if (reduce) ...[
+            if (_expanded) _calendar(locale),
+          ] else
+            AnimatedSize(
+              duration: duration,
+              curve: kM3eGroupTransitionCurve,
+              alignment: Alignment.topCenter,
+              child: _expanded
+                  ? _calendar(locale)
+                  : const SizedBox(width: double.infinity),
+            ),
         ],
       ),
     );

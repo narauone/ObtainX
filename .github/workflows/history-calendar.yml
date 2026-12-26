@@ -33,6 +33,18 @@ jobs:
         with:
           name: formatting
           path: formatting.patch
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --no-pub --reporter expanded
   apk:
     if: "${{ !contains(github.event.head_commit.message, '[baseline]') }}"
     runs-on: ubuntu-latest
