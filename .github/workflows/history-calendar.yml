@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 4 and Demo
+name: ObtainX Calendar Dev 5 and Demo
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -24,9 +24,9 @@ jobs:
       - name: Check calendar and history
         run: |
           if test -f lib/components/history_calendar.dart; then
-            dart format lib/components/history_calendar.dart lib/pages/update_history.dart test/history_calendar_test.dart
+            dart format lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart test/history_calendar_test.dart
             git diff > formatting.patch
-            flutter analyze --no-pub lib/components/history_calendar.dart lib/pages/update_history.dart test/history_calendar_test.dart
+            flutter analyze --no-pub lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart test/history_calendar_test.dart
           fi
           flutter test --no-pub test/*history*test.dart --reporter expanded
       - uses: actions/upload-artifact@v6
@@ -54,12 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: Dev4
-            suffix: v4
-            label: ObtainX Calendar Dev 4
-          - variant: Demo4
-            suffix: demo4
-            label: ObtainX Calendar Demo 4
+          - variant: Dev5
+            suffix: v5
+            label: ObtainX Calendar Dev 5
+          - variant: Demo5
+            suffix: demo5
+            label: ObtainX Calendar Demo 5
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +85,7 @@ jobs:
           sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.${{ matrix.suffix }}"/' android/app/build.gradle.kts
           sed -i 's/android:label="@string\/label"/android:label="${{ matrix.label }}"/' android/app/src/main/AndroidManifest.xml
       - name: Seed isolated demo database on first use
-        if: matrix.variant == 'Demo4'
+        if: matrix.variant == 'Demo5'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -96,7 +96,7 @@ jobs:
           path.write_text(src[:pos]+seed+src[pos:])
           PY
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23803
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23804
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
@@ -185,6 +185,7 @@ jobs:
           import 'package:material_ui/material_ui.dart';
           import 'package:easy_localization/easy_localization.dart';
           import 'package:obtainium/pages/update_history.dart';
+          import 'package:obtainium/components/history_dissolve.dart';
           import 'package:obtainium/components/empty_state_illustration.dart';
           import 'package:obtainium/providers/apps_provider.dart';
           import 'package:obtainium/providers/settings_provider.dart';
@@ -206,6 +207,12 @@ jobs:
               String? query, String? packageId, String? listingKey,
               UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
             }) async => rows;
+            @override Future<int> clear({String? packageId,String? listingKey}) async {
+              final n=rows.length;
+              rows=[];
+              notifyListeners();
+              return n;
+            }
           }
           class Labels extends AssetLoader {
             @override
@@ -294,9 +301,39 @@ jobs:
                 expect(find.byType(Badge),findsWidgets);
                 await tap(find.byIcon(Icons.expand_more_rounded));
                 await shot('demoCollapsed');
+                await tap(find.byIcon(Icons.clear_rounded));
+                await shot('choose');
+                expect(find.text('Select a date or range'),findsOneWidget);
+                expect(find.text('Today'),findsNothing);
+                expect(find.byIcon(Icons.delete_sweep_outlined),findsNothing);
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                await shot('chooseExpanded');
+                await tap(find.text('24').first);
+                await shot('chosen');
+                expect(find.byIcon(Icons.delete_sweep_outlined),findsOneWidget);
                 await tap(find.byIcon(Icons.more_vert_rounded));
                 await tap(find.text('List').last);
                 await shot('demoList');
+                final fab=find.byIcon(Icons.delete_sweep_outlined);
+                final before=data.rows.length;
+                await tap(fab);
+                await shot('confirm');
+                await tap(find.text('Cancel').last);
+                expect(data.rows.length,before);
+                await tap(fab);
+                await tester.tap(find.text('Delete').last);
+                await tester.pump();
+                await tester.pump(const Duration(milliseconds: 250));
+                await tester.pump();
+                await tester.pump(const Duration(milliseconds: 215));
+                expect(data.rows,isEmpty);
+                expect(find.byType(HistoryDissolve),findsWidgets);
+                expect(find.text('No update history yet'),findsNothing);
+                await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/$dark-dissolve.png'));
+                await shot('cleared');
+                expect(find.byType(HistoryDissolve),findsNothing);
+                expect(find.text('No update history yet'),findsOneWidget);
+                expect(fab,findsNothing);
               });
             }
           }

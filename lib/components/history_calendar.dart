@@ -283,6 +283,7 @@ class _HistoryCalendarState extends State<HistoryCalendar>
   void didUpdateWidget(HistoryCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.range != oldWidget.range && !_editing) {
+      if (widget.range == null) _anchor = null;
       _syncFields(widget.range);
     }
   }
@@ -682,9 +683,6 @@ class _HistoryCalendarState extends State<HistoryCalendar>
     final theme = Theme.of(context);
     final today = _today;
     final start = locale.firstDayOfWeekIndex;
-    final hasCounts = widget.counts.keys.any(
-      (date) => date.month == _month.month && date.year == _month.year,
-    );
     return Column(
       children: [
         Row(
@@ -739,7 +737,6 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                       _day(
                         DateTime(_month.year, _month.month, day),
                         today,
-                        hasCounts,
                       ),
                 ],
               ),
@@ -749,7 +746,7 @@ class _HistoryCalendarState extends State<HistoryCalendar>
     );
   }
 
-  Widget _day(DateTime day, DateTime today, bool hasCounts) {
+  Widget _day(DateTime day, DateTime today) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final locale = _locale!;
@@ -845,8 +842,9 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                     ),
                   ],
                 ),
-                if (hasCounts)
-                  FittedBox(
+                // Reserve the badge slot so clearing history never shifts the grid.
+                const SizedBox(height: 4),
+                FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Visibility(
                       visible: number != null,
@@ -864,6 +862,7 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                       ),
                     ),
                   ),
+                const SizedBox(height: 4),
               ],
             ),
           ),
