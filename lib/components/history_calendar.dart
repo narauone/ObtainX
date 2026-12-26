@@ -734,10 +734,7 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                     if (day < 1 || day > days)
                       const SizedBox.shrink()
                     else
-                      _day(
-                        DateTime(_month.year, _month.month, day),
-                        today,
-                      ),
+                      _day(DateTime(_month.year, _month.month, day), today),
                 ],
               ),
           ],
@@ -845,23 +842,23 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                 // Reserve the badge slot so clearing history never shifts the grid.
                 const SizedBox(height: 4),
                 FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Visibility(
-                      visible: number != null,
-                      maintainSize: true,
-                      maintainState: true,
-                      maintainAnimation: true,
-                      child: Badge(
-                        backgroundColor: edge
-                            ? scheme.primary
-                            : scheme.tertiaryContainer,
-                        textColor: edge
-                            ? scheme.onPrimary
-                            : scheme.onTertiaryContainer,
-                        label: Text(number ?? ''),
-                      ),
+                  fit: BoxFit.scaleDown,
+                  child: Visibility(
+                    visible: number != null,
+                    maintainSize: true,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    child: Badge(
+                      backgroundColor: edge
+                          ? scheme.primary
+                          : scheme.tertiaryContainer,
+                      textColor: edge
+                          ? scheme.onPrimary
+                          : scheme.onTertiaryContainer,
+                      label: Text(number ?? ''),
                     ),
                   ),
+                ),
                 const SizedBox(height: 4),
               ],
             ),

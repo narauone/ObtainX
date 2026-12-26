@@ -72,7 +72,9 @@ class _Erosion extends CustomClipper<Path> {
           continue;
         }
         if (start < x) {
-          path.addRect(Rect.fromLTWH(start * cell, y * cell, (x - start) * cell, cell));
+          path.addRect(
+            Rect.fromLTWH(start * cell, y * cell, (x - start) * cell, cell),
+          );
         }
         start = x + 1;
       }
@@ -111,12 +113,18 @@ class _Fragments extends CustomPainter {
         );
         final color = scatter > 0.7 ? scheme.primary : scheme.onSurfaceVariant;
         paint.color = color.withValues(alpha: 0.68 * (1 - age));
-        canvas.drawCircle(center, (1.1 + 1.8 * weight) * math.sqrt(1 - age), paint);
+        canvas.drawCircle(
+          center,
+          (1.1 + 1.8 * weight) * math.sqrt(1 - age),
+          paint,
+        );
       }
     }
   }
 
   @override
   bool shouldRepaint(_Fragments oldDelegate) =>
-      oldDelegate.clock != clock || oldDelegate.field != field || oldDelegate.scheme != scheme;
+      oldDelegate.clock != clock ||
+      oldDelegate.field != field ||
+      oldDelegate.scheme != scheme;
 }

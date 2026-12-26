@@ -185,6 +185,7 @@ jobs:
           import 'package:material_ui/material_ui.dart';
           import 'package:easy_localization/easy_localization.dart';
           import 'package:obtainium/pages/update_history.dart';
+          import 'package:obtainium/main.dart' show scaffoldMessengerKey;
           import 'package:obtainium/components/history_dissolve.dart';
           import 'package:obtainium/components/empty_state_illustration.dart';
           import 'package:obtainium/providers/apps_provider.dart';
@@ -245,6 +246,7 @@ jobs:
                       ChangeNotifierProvider<AppsProvider>(create: (_) => AppsProvider(isBg: true)),
                       ChangeNotifierProvider<UpdateHistoryProvider>(create: (_) => data),
                     ],child: MaterialApp(
+                      scaffoldMessengerKey: scaffoldMessengerKey,
                       localizationsDelegates:[...c.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
                       locale:c.locale, supportedLocales:c.supportedLocales,
                       debugShowCheckedModeBanner: false, theme:buildObtainiumTheme(ColorScheme.fromSeed(seedColor:dark ? const Color(0xff6876af) : const Color(0xff196754),brightness:dark ? Brightness.dark : Brightness.light),'UI'),
@@ -334,6 +336,14 @@ jobs:
                 expect(find.byType(HistoryDissolve),findsNothing);
                 expect(find.text('No update history yet'),findsOneWidget);
                 expect(fab,findsNothing);
+                final snack=find.text('Update history cleared');
+                expect(snack,findsOneWidget);
+                final top=tester.getTopLeft(snack).dy;
+                await tester.pump(const Duration(milliseconds: 400));
+                expect(tester.getTopLeft(snack).dy,top);
+                await tester.pump(const Duration(seconds:5));
+                await tester.pumpAndSettle();
+                await tester.pumpWidget(const SizedBox.shrink());
               });
             }
           }
