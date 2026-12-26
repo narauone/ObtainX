@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 2
+name: ObtainX Calendar Dev 3
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -72,30 +72,30 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           flutter config --android-sdk "$ANDROID_HOME" --no-analytics
           flutter pub get
-          sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.v2"/' android/app/build.gradle.kts
-          sed -i 's/android:label="@string\/label"/android:label="ObtainX Calendar Dev 2"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.v3"/' android/app/build.gradle.kts
+          sed -i 's/android:label="@string\/label"/android:label="ObtainX Calendar Dev 3"/' android/app/src/main/AndroidManifest.xml
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-Dev2 --build-number 23801
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-Dev3 --build-number 23802
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          apk=ObtainX-Calendar-Dev2-arm64-v8a.apk
+          apk=ObtainX-Calendar-Dev3-arm64-v8a.apk
           input=$(find build/app/outputs/flutter-apk -name '*arm64*release.apk' -print -quit)
-          keytool -genkeypair -keystore "$RUNNER_TEMP/dev.jks" -alias calendar -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=ObtainX Calendar Dev 2"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/dev.jks" -alias calendar -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=ObtainX Calendar Dev 3"
           apksigner sign --ks "$RUNNER_TEMP/dev.jks" --ks-pass pass:android --out "$apk" "$input"
           apksigner verify --verbose --print-certs "$apk"
           zipalign -c -P 16 4 "$apk"
           aapt2 dump badging "$apk" > manifest.txt
-          grep "^package: name='dev.bikram.obtainx.calendar.v2'" manifest.txt
+          grep "^package: name='dev.bikram.obtainx.calendar.v3'" manifest.txt
           grep "^native-code: 'arm64-v8a' *$" manifest.txt
           grep -E '^(application-label:|sdkVersion|targetSdkVersion|launchable-activity)' manifest.txt
           unzip -tqq "$apk"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v6
         with:
-          name: ObtainX-Calendar-Dev2-arm64-v8a
-          path: ObtainX-Calendar-Dev2-arm64-v8a.apk
+          name: ObtainX-Calendar-Dev3-arm64-v8a
+          path: ObtainX-Calendar-Dev3-arm64-v8a.apk
           if-no-files-found: error
   preview:
     if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[tests]') }}"
@@ -187,11 +187,22 @@ jobs:
                 await shot('open');
                 await tap(find.text('15'));
                 await shot('day');
-                expect(find.byType(AppFilterEmptyIllustration),findsOneWidget);
+                expect(find.byType(AppFilterEmptyIllustration), findsNothing);
+                expect(find.byType(AppUpdateHistoryEmptyIllustration), findsOneWidget);
+                final message = tester.widget<Text>(find.text('No matching history entries'));
+                expect(message.maxLines, 1);
+                expect(message.softWrap, isFalse);
                 await tap(find.text('Date range'));
                 await tap(find.text('9'));
                 await tap(find.text('18'));
                 await shot('range');
+                await tap(find.byIcon(Icons.clear_rounded));
+                final fields = find.byType(TextField);
+                await tester.enterText(fields.first, '31125666');
+                await shot('blocked');
+                expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
+                await tester.enterText(fields.first, '06032026');
+                await shot('first');
               });
             }
           }
