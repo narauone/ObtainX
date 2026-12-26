@@ -15,7 +15,10 @@ void main() {
     expect(historyDayInRange(april, range), isTrue);
     expect(historyDayInRange(DateTime(2026, 3, 28), range), isFalse);
     expect(historyDayInRange(DateTime(2026, 4, 3), range), isFalse);
-    expect(historySelection(null, march), DateTimeRange(start: march, end: march));
+    expect(
+      historySelection(null, march),
+      DateTimeRange(start: march, end: march),
+    );
   });
 
   test(
@@ -48,8 +51,15 @@ void main() {
       expect(type('11/12/5666', prefix), prefix);
       expect(type('11/12/2027', type('11/12/2026')).text, '11/12/2026');
       final leap = HistoryDateFormatter(today: DateTime(2028, 3));
-      expect(leap.formatEditUpdate(TextEditingValue.empty,
-          const TextEditingValue(text: '29022028')).text, '29/02/2028');
+      expect(
+        leap
+            .formatEditUpdate(
+              TextEditingValue.empty,
+              const TextEditingValue(text: '29022028'),
+            )
+            .text,
+        '29/02/2028',
+      );
       for (final invalid in [
         '05032026',
         '01012026',
@@ -179,7 +189,9 @@ void main() {
     expect(fields, findsOneWidget);
   });
 
-  testWidgets('both modes enforce the first release and local today', (tester) async {
+  testWidgets('both modes enforce the first release and local today', (
+    tester,
+  ) async {
     await mount(tester);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
     final fields = find.byType(TextField);
@@ -189,13 +201,21 @@ void main() {
       await tester.enterText(field, input);
       await tester.pumpAndSettle();
     }
+
     await enter(fields.first, '11125666');
     expect(selection, isNull);
     await enter(fields.first, '05032026');
     expect(selection, isNull);
     await enter(fields.first, '06032026');
     expect(selection, historySelection(null, firstHistoryDay));
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_left_rounded)).onPressed, isNull);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_left_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
     await tap(tester, find.text('5'));
     expect(selection, historySelection(null, firstHistoryDay));
     await tap(tester, modes.last);
@@ -208,7 +228,14 @@ void main() {
     expect(selection, historySelection(firstHistoryDay, today));
     await tap(tester, modes.first);
     await enter(fields.first, HistoryDateFormatter.format(today));
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right_rounded)).onPressed, isNull);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(selection, historySelection(null, today));
   });
 

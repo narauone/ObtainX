@@ -30,8 +30,11 @@ class HistoryDateFormatter extends TextInputFormatter {
     final prefix = digits.substring(4);
     final low = int.parse(prefix.padRight(4, '0'));
     final high = int.parse(prefix.padRight(4, '9'));
-    for (int year = low < firstHistoryDay.year ? firstHistoryDay.year : low;
-        year <= high && year <= today.year; year++) {
+    for (
+      int year = low < firstHistoryDay.year ? firstHistoryDay.year : low;
+      year <= high && year <= today.year;
+      year++
+    ) {
       if (day <= DateUtils.getDaysInMonth(year, month) &&
           selectableHistoryDay(DateTime(year, month, day), today)) {
         return true;
@@ -92,7 +95,8 @@ class HistoryDateFormatter extends TextInputFormatter {
         if (digits.length >= 3 && int.parse(digits[2]) > 1) return oldValue;
         if (digits.length >= 4) {
           final month = int.parse(digits.substring(2, 4));
-          if (month < 1 || month > 12 ||
+          if (month < 1 ||
+              month > 12 ||
               day > DateUtils.getDaysInMonth(2000, month) ||
               (digits.length > 4 && !_hasValidYear(digits))) {
             return reject();
@@ -152,7 +156,8 @@ class HistoryCalendar extends StatefulWidget {
   State<HistoryCalendar> createState() => _HistoryCalendarState();
 }
 
-class _HistoryCalendarState extends State<HistoryCalendar> with WidgetsBindingObserver {
+class _HistoryCalendarState extends State<HistoryCalendar>
+    with WidgetsBindingObserver {
   Timer? _midnight;
   late DateTime _today;
 
@@ -264,7 +269,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> with WidgetsBindingOb
   }
 
   void _showBounds() {
-    final bounds = '${HistoryDateFormatter.format(firstHistoryDay)} – ${HistoryDateFormatter.format(_today)}';
+    final bounds =
+        '${HistoryDateFormatter.format(firstHistoryDay)} – ${HistoryDateFormatter.format(_today)}';
     if (_error != bounds) setState(() => _error = bounds);
   }
 
@@ -502,7 +508,10 @@ class _HistoryCalendarState extends State<HistoryCalendar> with WidgetsBindingOb
 
   void _moveMonth(int delta) {
     final target = DateUtils.addMonthsToMonthDate(_month, delta);
-    if (target.isAfter(_today) || target.isBefore(DateTime(firstHistoryDay.year, firstHistoryDay.month))) return;
+    if (target.isAfter(_today) ||
+        target.isBefore(DateTime(firstHistoryDay.year, firstHistoryDay.month))) {
+      return;
+    }
     setState(() => _month = target);
   }
 
@@ -590,7 +599,9 @@ class _HistoryCalendarState extends State<HistoryCalendar> with WidgetsBindingOb
     final count = enabled ? widget.counts[day] : null;
     final label = locale.formatFullDate(day);
     final number = count == null ? null : locale.formatDecimal(count);
-    final color = !enabled ? theme.disabledColor : edge
+    final color = !enabled
+        ? theme.disabledColor
+        : edge
         ? scheme.onPrimary
         : selected
         ? scheme.onSecondaryContainer

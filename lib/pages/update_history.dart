@@ -441,7 +441,9 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
 
     final filtered = _hasActiveFilters || (calendar && _range != null);
     final emptyState = _HistoryEmptyState(
-      title: tr(filtered ? 'updateHistoryNoMatchingEntries' : 'updateHistoryEmpty'),
+      title: tr(
+        filtered ? 'updateHistoryNoMatchingEntries' : 'updateHistoryEmpty',
+      ),
       reduceMotion: reduceVisualEffects,
     );
 
