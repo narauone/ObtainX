@@ -1,4 +1,4 @@
-name: ObtainX Calendar Dev 5 and Demo
+name: ObtainX Calendar Dev 6 and Demo
 on:
   push:
     branches: [dev/history-calendar-arm64]
@@ -24,9 +24,9 @@ jobs:
       - name: Check calendar and history
         run: |
           if test -f lib/components/history_calendar.dart; then
-            dart format lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart test/history_calendar_test.dart
+            dart format lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
             git diff > formatting.patch
-            flutter analyze --no-pub lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart test/history_calendar_test.dart
+            flutter analyze --no-pub lib/components/history_calendar.dart lib/components/history_dissolve.dart lib/pages/update_history.dart lib/providers/update_history_provider.dart test/history_calendar_test.dart test/history_selection_test.dart
           fi
           flutter test --no-pub test/*history*test.dart --reporter expanded
       - uses: actions/upload-artifact@v6
@@ -54,12 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: Dev5
-            suffix: v5
-            label: ObtainX Calendar Dev 5
-          - variant: Demo5
-            suffix: demo5
-            label: ObtainX Calendar Demo 5
+          - variant: Dev6
+            suffix: v6
+            label: ObtainX Calendar Dev 6
+          - variant: Demo6
+            suffix: demo6
+            label: ObtainX Calendar Demo 6
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +85,7 @@ jobs:
           sed -i 's/applicationId = "dev.bikram.obtainx"/applicationId = "dev.bikram.obtainx.calendar.${{ matrix.suffix }}"/' android/app/build.gradle.kts
           sed -i 's/android:label="@string\/label"/android:label="${{ matrix.label }}"/' android/app/src/main/AndroidManifest.xml
       - name: Seed isolated demo database on first use
-        if: matrix.variant == 'Demo5'
+        if: matrix.variant == 'Demo6'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -96,7 +96,7 @@ jobs:
           path.write_text(src[:pos]+seed+src[pos:])
           PY
       - name: Build ARM64
-        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23804
+        run: flutter build apk --release --flavor normal --split-per-abi --target-platform android-arm64 --build-name 2.38.0-Calendar-${{ matrix.variant }} --build-number 23805
       - name: Sign and verify the isolated build
         run: |
           set -euo pipefail
@@ -208,7 +208,15 @@ jobs:
               String? query, String? packageId, String? listingKey,
               UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
             }) async => rows;
+            int globalClears=0;
+            @override Future<int> deleteEntries(Set<int> ids) async {
+              final before=rows.length;
+              rows=rows.where((e)=>!ids.contains(e.id)).toList();
+              notifyListeners();
+              return before-rows.length;
+            }
             @override Future<int> clear({String? packageId,String? listingKey}) async {
+              globalClears++;
               final n=rows.length;
               rows=[];
               notifyListeners();
@@ -269,7 +277,7 @@ jobs:
                 await shot('day');
                 expect(find.byType(AppFilterEmptyIllustration), findsNothing);
                 expect(find.byType(AppUpdateHistoryEmptyIllustration), findsOneWidget);
-                final message = tester.widget<Text>(find.text('No matching history entries'));
+                final message = tester.widget<Text>(find.text('No updates on this date'));
                 expect(message.maxLines, 1);
                 expect(message.softWrap, isFalse);
                 await tap(find.text('Date range'));
@@ -310,9 +318,58 @@ jobs:
                 expect(find.byIcon(Icons.delete_sweep_outlined),findsNothing);
                 await tap(find.byIcon(Icons.expand_more_rounded));
                 await shot('chooseExpanded');
+                expect(find.text('Select a date or range'),findsNothing);
+                expect(find.byType(AppUpdateHistoryEmptyIllustration),findsNothing);
                 await tap(find.text('24').first);
                 await shot('chosen');
-                expect(find.byIcon(Icons.delete_sweep_outlined),findsOneWidget);
+                final del=find.byIcon(Icons.delete_sweep_outlined);
+                expect(del,findsOneWidget);
+                final dayRows=data.rows.where((e)=>e.installedAt.day==24&&e.installedAt.month==12).length;
+                final total=data.rows.length;
+                await tap(del);
+                await shot('confirmDay');
+                expect(find.text('Selected entries · $dayRows'),findsOneWidget);
+                await tap(find.text('Cancel').last);
+                expect(data.rows.length,total);
+                expect(find.byType(Badge), findsWidgets);
+                await tap(del);
+                await tester.tap(find.text('Delete').last);
+                await tester.pump();
+                await tester.pump(const Duration(milliseconds:240));
+                await tester.pump();
+                expect(data.rows.length,total);
+                await tester.pump(const Duration(milliseconds:520));
+                await tester.pump();
+                await tester.pump(const Duration(milliseconds:220));
+                expect(find.byType(HistoryDissolve),findsWidgets);
+                expect(find.byType(Badge),findsNothing);
+                await expectLater(find.byType(MaterialApp),matchesGoldenFile('previews/$dark-dayDissolve.png'));
+                await shot('afterDay');
+                expect(data.globalClears,0);
+                expect(data.rows.length,total-dayRows);
+                final prompt=find.text('Select a date or range');
+                final success=find.text('Entries deleted · $dayRows');
+                expect(tester.getBottomLeft(prompt).dy,lessThan(tester.getTopLeft(success).dy));
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                expect(prompt,findsNothing);
+                await tap(find.text('24').first);
+                expect(find.text('No updates on this date'),findsOneWidget);
+                expect(del,findsNothing);
+                await tap(find.text('Date range'));
+                await tap(find.text('20').first);
+                expect(del,findsNothing);
+                await tap(find.text('22').first);
+                expect(del,findsOneWidget);
+                final other=data.rows.where((e)=>e.installedAt.month!=12||e.installedAt.day<20||e.installedAt.day>22).map((e)=>e.id).toList();
+                await tap(del);
+                await shot('confirmRange');
+                await tap(find.text('Delete').last);
+                await shot('afterRange');
+                expect(data.globalClears,0);
+                expect(data.rows.map((e)=>e.id).toList(),other);
+                expect(find.byType(Badge),findsNothing);
+                await tester.pump(const Duration(seconds:4));
+                await tester.pumpAndSettle();
                 await tap(find.byIcon(Icons.more_vert_rounded));
                 await tap(find.text('List').last);
                 await shot('demoList');
