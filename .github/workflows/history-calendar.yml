@@ -142,6 +142,7 @@ jobs:
           PY
           cat > test/demo_seed_test.dart <<'DART'
           import 'dart:io';
+          import 'dart:convert';
           import 'package:flutter_test/flutter_test.dart';
           import 'package:obtainium/providers/update_history_provider.dart';
           import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -151,6 +152,7 @@ jobs:
               final dir=await Directory.systemTemp.createTemp();
               final db=UpdateHistoryProvider(dbPath:'${dir.path}/test.db',factory:databaseFactoryFfi);
               final rows=await db.getEntries();
+              File('demo-rows.json').writeAsStringSync(jsonEncode(rows.map((e)=>e.toDbMap()).toList()));
               print('Seeded ${rows.length} demo entries');
               expect(rows.length,inInclusiveRange(300,500));
               expect(rows.any((e)=>e.installedAt.isAfter(DateTime.now())),isFalse);
@@ -192,11 +194,18 @@ jobs:
           import 'package:shared_preferences/shared_preferences.dart';
           
           class Data extends UpdateHistoryProvider {
+            List<UpdateHistoryEntry> rows=[];
+            @override int get revision => rows.length;
+            void seed() {
+              rows=(jsonDecode(File('demo-rows.json').readAsStringSync()) as List)
+                .map((m)=>UpdateHistoryEntry.fromDbMap(Map<String,Object?>.from(m))).toList();
+              notifyListeners();
+            }
             @override
             Future<List<UpdateHistoryEntry>> getEntries({
               String? query, String? packageId, String? listingKey,
               UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
-            }) async => [];
+            }) async => rows;
           }
           class Labels extends AssetLoader {
             @override
@@ -219,6 +228,7 @@ jobs:
                 final width = dark ? 384.0 : 340.0;
                 tester.view.devicePixelRatio = 1;
                 tester.view.physicalSize = Size(width, 840);
+                final data=Data();
                 final settings = SettingsProvider()..prefs = await SharedPreferences.getInstance();
                 await tester.pumpWidget(
                   EasyLocalization(supportedLocales: const [Locale('en')], startLocale: const Locale('en'),
@@ -226,7 +236,7 @@ jobs:
                     child: Builder(builder: (c) => MultiProvider(providers:[
                       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
                       ChangeNotifierProvider<AppsProvider>(create: (_) => AppsProvider(isBg: true)),
-                      ChangeNotifierProvider<UpdateHistoryProvider>(create: (_) => Data()),
+                      ChangeNotifierProvider<UpdateHistoryProvider>(create: (_) => data),
                     ],child: MaterialApp(
                       localizationsDelegates:[...c.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
                       locale:c.locale, supportedLocales:c.supportedLocales,
@@ -271,6 +281,22 @@ jobs:
                 await tester.testTextInput.receiveAction(TextInputAction.done);
                 await shot('partial');
                 expect(find.text('Enter a four-digit year'),findsOneWidget);
+                await tester.enterText(fields.last, '30022026');
+                await shot('month');
+                expect(find.text('February 2026 has only 28 days'),findsOneWidget);
+                await tap(find.text('Single date'));
+                await tester.enterText(fields.first, '05032026');
+                await shot('early');
+                await tester.enterText(fields.first, '26122026');
+                await tester.pumpAndSettle();
+                data.seed();
+                await shot('demo');
+                expect(find.byType(Badge),findsWidgets);
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                await shot('demoCollapsed');
+                await tap(find.byIcon(Icons.more_vert_rounded));
+                await tap(find.text('List').last);
+                await shot('demoList');
               });
             }
           }
