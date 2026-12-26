@@ -27,7 +27,7 @@ jobs:
             git diff > formatting.patch
             flutter analyze --no-pub lib/components/history_calendar.dart lib/pages/update_history.dart test/history_calendar_test.dart
           fi
-          flutter test --no-pub test/*history*test.dart
+          flutter test --no-pub test/*history*test.dart --reporter expanded
       - uses: actions/upload-artifact@v6
         if: always() && hashFiles('formatting.patch') != ''
         with:

@@ -11,8 +11,8 @@ bool historyDayInRange(DateTime day, DateTimeRange? range) =>
 /// direction, even if the user paged to a different month in between.
 DateTimeRange historySelection(DateTime? anchor, DateTime day) =>
     anchor != null && anchor.isBefore(day)
-        ? DateTimeRange(start: anchor, end: day)
-        : DateTimeRange(start: day, end: anchor ?? day);
+    ? DateTimeRange(start: anchor, end: day)
+    : DateTimeRange(start: day, end: anchor ?? day);
 
 class HistoryCalendar extends StatefulWidget {
   const HistoryCalendar({
@@ -45,8 +45,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   @override
   void initState() {
     super.initState();
-    _month = DateUtils.monthOnly(widget.range?.start ??
-        widget.counts.keys.firstOrNull ?? DateTime.now());
+    _month =
+        widget.range?.start ?? widget.counts.keys.firstOrNull ?? DateTime.now();
   }
 
   @override
@@ -107,7 +107,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     } else if (end.isBefore(start)) {
       setState(() => _error = locale.invalidDateRangeLabel);
     } else {
-      _month = DateUtils.monthOnly(start);
+      _month = start;
       _select(DateTimeRange(start: start, end: end));
     }
   }
@@ -140,69 +140,83 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   Widget build(BuildContext context) {
     final locale = _locale!;
     final theme = Theme.of(context);
-    final reduce = widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
+    final reduce =
+        widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
     final duration = reduce
         ? Duration.zero
-        : _expanded ? kM3eGroupExpandDuration : kM3eGroupCollapseDuration;
+        : _expanded
+        ? kM3eGroupExpandDuration
+        : kM3eGroupCollapseDuration;
     return Padding(
       padding: const EdgeInsets.all(kM3eSettingsCardTrailingInset),
       child: Column(
         children: [
-          LayoutBuilder(builder: (context, constraints) {
-            final start = _field(_start, locale.dateRangeStartLabel);
-            final end = _field(_end, locale.dateRangeEndLabel);
-            final scale = MediaQuery.textScalerOf(context);
-            final stack = constraints.maxWidth <
-                2 * kMinInteractiveDimension + scale.scale(244);
-            return Row(
-              children: [
-                Expanded(
-                  child: stack
-                      ? Column(spacing: 8, children: [start, end])
-                      : Row(spacing: 8, children: [
-                          Expanded(child: start),
-                          Expanded(child: end),
-                        ]),
-                ),
-                if (_editing)
-                  IconButton(
-                    tooltip: locale.okButtonLabel,
-                    icon: const Icon(Icons.check_rounded),
-                    onPressed: _submit,
-                  )
-                else if (widget.range != null)
-                  IconButton(
-                    tooltip: locale.clearButtonTooltip,
-                    icon: const Icon(Icons.clear_rounded),
-                    onPressed: () => _select(null),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final start = _field(_start, locale.dateRangeStartLabel);
+              final end = _field(_end, locale.dateRangeEndLabel);
+              final scale = MediaQuery.textScalerOf(context);
+              final stack =
+                  constraints.maxWidth <
+                  2 * kMinInteractiveDimension + scale.scale(224);
+              return Row(
+                children: [
+                  Expanded(
+                    child: stack
+                        ? Column(spacing: 8, children: [start, end])
+                        : Row(
+                            spacing: 8,
+                            children: [
+                              Expanded(child: start),
+                              Expanded(child: end),
+                            ],
+                          ),
                   ),
-                IconButton(
-                  tooltip: _expanded
-                      ? locale.expandedIconTapHint
-                      : locale.collapsedIconTapHint,
-                  icon: AnimatedRotation(
-                    turns: _expanded ? 0.5 : 0,
-                    duration: duration,
-                    curve: kM3eGroupTransitionCurve,
-                    child: const Icon(Icons.expand_more_rounded),
+                  if (_editing)
+                    IconButton(
+                      tooltip: locale.okButtonLabel,
+                      icon: const Icon(Icons.check_rounded),
+                      onPressed: _submit,
+                    )
+                  else if (widget.range != null)
+                    IconButton(
+                      tooltip: locale.clearButtonTooltip,
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: () => _select(null),
+                    ),
+                  IconButton(
+                    tooltip: _expanded
+                        ? locale.expandedIconTapHint
+                        : locale.collapsedIconTapHint,
+                    icon: AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: duration,
+                      curve: kM3eGroupTransitionCurve,
+                      child: const Icon(Icons.expand_more_rounded),
+                    ),
+                    onPressed: () => setState(() => _expanded = !_expanded),
                   ),
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                ),
-              ],
-            );
-          }),
+                ],
+              );
+            },
+          ),
           if (_error != null)
             Semantics(
               liveRegion: true,
-              child: Text(_error!, style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              )),
+              child: Text(
+                _error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
             ),
           AnimatedSize(
             duration: duration,
             curve: kM3eGroupTransitionCurve,
             alignment: Alignment.topCenter,
-            child: _expanded ? _calendar(locale) : const SizedBox(width: double.infinity),
+            child: _expanded
+                ? _calendar(locale)
+                : const SizedBox(width: double.infinity),
           ),
         ],
       ),
@@ -226,43 +240,53 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
             IconButton(
               tooltip: locale.previousMonthTooltip,
               onPressed: _month.year == 1 && _month.month == 1
-                  ? null : () => _moveMonth(-1),
+                  ? null
+                  : () => _moveMonth(-1),
               icon: const Icon(Icons.chevron_left_rounded),
             ),
             Expanded(
               child: Semantics(
                 liveRegion: true,
                 header: true,
-                child: Text(locale.formatMonthYear(_month),
-                    style: theme.textTheme.titleMedium,
-                    textAlign: TextAlign.center),
+                child: Text(
+                  locale.formatMonthYear(_month),
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
             IconButton(
               tooltip: locale.nextMonthTooltip,
               onPressed: _month.year == 9999 && _month.month == 12
-                  ? null : () => _moveMonth(1),
+                  ? null
+                  : () => _moveMonth(1),
               icon: const Icon(Icons.chevron_right_rounded),
             ),
           ],
         ),
         Table(
           children: [
-            TableRow(children: [
-              for (int i = 0; i < 7; i++)
-                Center(child: Text(
-                  locale.narrowWeekdays[(start + i) % 7],
-                  style: theme.textTheme.labelMedium,
-                )),
-            ]),
+            TableRow(
+              children: [
+                for (int i = 0; i < 7; i++)
+                  Center(
+                    child: Text(
+                      locale.narrowWeekdays[(start + i) % 7],
+                      style: theme.textTheme.labelMedium,
+                    ),
+                  ),
+              ],
+            ),
             for (int week = 1 - first; week <= days; week += 7)
-              TableRow(children: [
-                for (int day = week; day < week + 7; day++)
-                  if (day < 1 || day > days)
-                    const SizedBox.shrink()
-                  else
-                    _day(DateTime(_month.year, _month.month, day), today),
-              ]),
+              TableRow(
+                children: [
+                  for (int day = week; day < week + 7; day++)
+                    if (day < 1 || day > days)
+                      const SizedBox.shrink()
+                    else
+                      _day(DateTime(_month.year, _month.month, day), today),
+                ],
+              ),
           ],
         ),
       ],
@@ -279,9 +303,13 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final count = widget.counts[day];
     final label = locale.formatFullDate(day);
     final number = count == null ? null : locale.formatDecimal(count);
-    final color = edge ? scheme.onPrimary
-        : selected ? scheme.onSecondaryContainer
-        : day == today ? scheme.primary : scheme.onSurface;
+    final color = edge
+        ? scheme.onPrimary
+        : selected
+        ? scheme.onSecondaryContainer
+        : day == today
+        ? scheme.primary
+        : scheme.onSurface;
     return Semantics(
       button: true,
       selected: selected,
@@ -289,8 +317,11 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
       excludeSemantics: true,
       onTap: () => _pick(day),
       child: Material(
-        color: edge ? scheme.primary
-            : selected ? scheme.secondaryContainer : Colors.transparent,
+        color: edge
+            ? scheme.primary
+            : selected
+            ? scheme.secondaryContainer
+            : Colors.transparent,
         shape: StadiumBorder(
           side: day == today && !edge
               ? BorderSide(color: scheme.primary)
@@ -300,14 +331,18 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
         child: InkWell(
           onTap: () => _pick(day),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(locale.formatDecimal(day.day),
-                      style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+                  child: Text(
+                    locale.formatDecimal(day.day),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                  ),
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -317,8 +352,12 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                     maintainState: true,
                     maintainAnimation: true,
                     child: Badge(
-                      backgroundColor: edge ? scheme.onPrimary : scheme.tertiaryContainer,
-                      textColor: edge ? scheme.primary : scheme.onTertiaryContainer,
+                      backgroundColor: edge
+                          ? scheme.onPrimary
+                          : scheme.tertiaryContainer,
+                      textColor: edge
+                          ? scheme.primary
+                          : scheme.onTertiaryContainer,
                       label: Text(number ?? ''),
                     ),
                   ),
@@ -332,6 +371,9 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   }
 
   void _pick(DateTime day) {
-    _select(historySelection(_anchor, day), anchor: _anchor == null ? day : null);
+    _select(
+      historySelection(_anchor, day),
+      anchor: _anchor == null ? day : null,
+    );
   }
 }

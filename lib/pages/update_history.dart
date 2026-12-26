@@ -499,9 +499,11 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                         compact: true,
                         actions: [
                           PopupMenuButton<_HistoryView>(
-                            icon: Icon(calendar
-                                ? Icons.calendar_month_rounded
-                                : Icons.view_list_rounded),
+                            icon: Icon(
+                              calendar
+                                  ? Icons.calendar_month_rounded
+                                  : Icons.view_list_rounded,
+                            ),
                             initialValue: _view,
                             onSelected: (view) => setState(() => _view = view),
                             itemBuilder: (_) => [
@@ -509,9 +511,13 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                 CheckedPopupMenuItem(
                                   value: view,
                                   checked: _view == view,
-                                  child: Text(tr(view == _HistoryView.list
-                                      ? 'historyListView'
-                                      : 'historyCalendarView')),
+                                  child: Text(
+                                    tr(
+                                      view == _HistoryView.list
+                                          ? 'historyListView'
+                                          : 'historyCalendarView',
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
@@ -555,7 +561,8 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                       : double.infinity,
                                 ),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     _buildFilterRow(scheme),
                                     if (calendar && !_loading)
@@ -582,9 +589,11 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 32, 16, 96),
                             child: Text(
-                              tr(_hasActiveFilters || _range != null
-                                  ? 'updateHistoryNoMatchingEntries'
-                                  : 'updateHistoryEmpty'),
+                              tr(
+                                _hasActiveFilters || _range != null
+                                    ? 'updateHistoryNoMatchingEntries'
+                                    : 'updateHistoryEmpty',
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ),

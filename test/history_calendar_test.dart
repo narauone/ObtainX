@@ -20,27 +20,31 @@ void main() {
   DateTimeRange? selection;
   Future<void> mount(WidgetTester tester, {double scale = 1}) async {
     selection = null;
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: SizedBox(
-              width: 310,
-              child: StatefulBuilder(builder: (context, setState) {
-                return HistoryCalendar(
-                  range: selection,
-                  counts: {march: 6, feb: 127},
-                  reduceMotion: true,
-                  onChanged: (range) => setState(() => selection = range),
-                );
-              }),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: SizedBox(
+                width: 310,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    return HistoryCalendar(
+                      range: selection,
+                      counts: {march: 6, feb: 127},
+                      reduceMotion: true,
+                      onChanged: (range) => setState(() => selection = range),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -51,11 +55,16 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  testWidgets('collapsed initially, tap one day then extend across months', (tester) async {
+  testWidgets('collapsed initially, tap one day then extend across months', (
+    tester,
+  ) async {
     await mount(tester);
     expect(find.byType(Badge), findsNothing);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
-    expect(find.descendant(of: find.byType(Badge), matching: find.text('6')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('6')),
+      findsOneWidget,
+    );
     await tap(tester, find.text('2'));
     expect(selection, historySelection(null, march));
     await tap(tester, find.byIcon(Icons.chevron_left_rounded));
@@ -69,33 +78,38 @@ void main() {
     expect(selection, isNull);
   });
 
-  testWidgets('date input rejects invalid and reversed ranges and allows a single date', (tester) async {
-    await mount(tester);
-    final fields = find.byType(TextField);
-    final locale = MaterialLocalizations.of(tester.element(fields.first));
-    await tester.enterText(fields.first, '99/99/2024');
-    await tester.pump();
-    await tap(tester, find.byIcon(Icons.check_rounded));
-    expect(find.text(locale.invalidDateFormatLabel), findsOneWidget);
-    expect(selection, isNull);
-    await tester.enterText(fields.first, locale.formatCompactDate(march));
-    await tester.enterText(fields.last, locale.formatCompactDate(feb));
-    await tester.pump();
-    await tap(tester, find.byIcon(Icons.check_rounded));
-    expect(find.text(locale.invalidDateRangeLabel), findsOneWidget);
-    expect(selection, isNull);
-    await tester.enterText(fields.last, '');
-    await tester.pump();
-    await tap(tester, find.byIcon(Icons.check_rounded));
-    expect(selection, historySelection(null, march));
-    await tester.enterText(fields.first, locale.formatCompactDate(feb));
-    await tester.enterText(fields.last, locale.formatCompactDate(march));
-    await tester.pump();
-    await tap(tester, find.byIcon(Icons.check_rounded));
-    expect(selection, historySelection(feb, march));
-  });
+  testWidgets(
+    'date input rejects invalid and reversed ranges and allows a single date',
+    (tester) async {
+      await mount(tester);
+      final fields = find.byType(TextField);
+      final locale = MaterialLocalizations.of(tester.element(fields.first));
+      await tester.enterText(fields.first, '99/99/2024');
+      await tester.pump();
+      await tap(tester, find.byIcon(Icons.check_rounded));
+      expect(find.text(locale.invalidDateFormatLabel), findsOneWidget);
+      expect(selection, isNull);
+      await tester.enterText(fields.first, locale.formatCompactDate(march));
+      await tester.enterText(fields.last, locale.formatCompactDate(feb));
+      await tester.pump();
+      await tap(tester, find.byIcon(Icons.check_rounded));
+      expect(find.text(locale.invalidDateRangeLabel), findsOneWidget);
+      expect(selection, isNull);
+      await tester.enterText(fields.last, '');
+      await tester.pump();
+      await tap(tester, find.byIcon(Icons.check_rounded));
+      expect(selection, historySelection(null, march));
+      await tester.enterText(fields.first, locale.formatCompactDate(feb));
+      await tester.enterText(fields.last, locale.formatCompactDate(march));
+      await tester.pump();
+      await tap(tester, find.byIcon(Icons.check_rounded));
+      expect(selection, historySelection(feb, march));
+    },
+  );
 
-  testWidgets('large text on a narrow screen keeps badges and fields usable', (tester) async {
+  testWidgets('large text on a narrow screen keeps badges and fields usable', (
+    tester,
+  ) async {
     await mount(tester, scale: 2);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
     await tap(tester, find.byIcon(Icons.chevron_left_rounded));
