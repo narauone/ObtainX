@@ -176,12 +176,16 @@ class HistoryDateError {
     }
     if (key == 'historyMonthDays') {
       final withYear = args.length == 3;
-      final month = DateTime(withYear ? int.parse(args[1]) : 2000, int.parse(args.first));
+      final month = DateTime(
+        withYear ? int.parse(args[1]) : 2000,
+        int.parse(args.first),
+      );
       final language = Localizations.localeOf(context).languageCode;
       final label = withYear
           ? locale.formatMonthYear(month)
-          : DateFormat.MMMM(DateFormat.localeExists(language) ? language : 'en').format(month);
-      return tr(key, args:[label,args.last]);
+          : DateFormat.MMMM(DateFormat.localeExists(language) ? language : 'en')
+                .format(month);
+      return tr(key, args: [label, args.last]);
     }
     if (key == 'historyComplete') return '${tr(key)} (DD/MM/YYYY)';
     return tr(key, args: args);
@@ -426,7 +430,8 @@ class _HistoryCalendarState extends State<HistoryCalendar>
           _endFocus.requestFocus();
           return;
         }
-        if (!_rangeMode || (_start.text.length == 10 && _end.text.length == 10)) {
+        if (!_rangeMode ||
+            (_start.text.length == 10 && _end.text.length == 10)) {
           _submit();
         }
       },
@@ -616,7 +621,9 @@ class _HistoryCalendarState extends State<HistoryCalendar>
                               ],
                             ),
                     ),
-                    if (_editing || (range == null && (_startFocus.hasFocus || _endFocus.hasFocus)))
+                    if (_editing ||
+                        (range == null &&
+                            (_startFocus.hasFocus || _endFocus.hasFocus)))
                       IconButton(
                         tooltip: locale.okButtonLabel,
                         icon: const Icon(Icons.check_rounded),

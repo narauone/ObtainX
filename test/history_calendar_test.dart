@@ -170,10 +170,10 @@ void main() {
 
   test('year is always shown except on today and yesterday', () {
     final now = DateTime(2026, 12, 26);
-    expect(formatUpdateHistoryDayHeader(now, now: now), 'updateHistoryToday');
+    expect(formatUpdateHistoryDayHeader(now, now: now), 'Today');
     expect(
       formatUpdateHistoryDayHeader(DateTime(2026, 12, 25), now: now),
-      'updateHistoryYesterday',
+      'Yesterday',
     );
     expect(
       formatUpdateHistoryDayHeader(DateTime(2026, 12, 24), now: now),
@@ -281,7 +281,7 @@ void main() {
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('historyYear'), findsOneWidget);
+    expect(find.text('Enter a four-digit year'), findsOneWidget);
     await tester.enterText(fields.first, '29032026');
     await tester.pump();
     expect(selection, historySelection(null, march));
@@ -289,7 +289,10 @@ void main() {
     await tester.enterText(fields.first, '02042026');
     await tester.enterText(fields.last, '29032026');
     await tester.pump();
-    expect(find.text('historyEndOrder'), findsOneWidget);
+    expect(
+      find.text('End date must be on or after start date'),
+      findsOneWidget,
+    );
     expect(selection, isNull);
     await tester.enterText(fields.first, '28032026');
     await tester.pump();
@@ -299,32 +302,46 @@ void main() {
     expect(fields, findsOneWidget);
   });
 
-  testWidgets('keyboard month corrections preserve the year and the other field', (tester) async {
-    await mount(tester);
-    await tap(tester, find.byIcon(Icons.expand_more_rounded));
-    await tap(tester, modes.last);
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.first,'06042026');
-    await tester.pumpAndSettle();
-    await tester.enterText(fields.last,'09052026');
-    await tester.pumpAndSettle();
-    await tester.showKeyboard(fields.first);
-    final start=tester.widget<TextField>(fields.first).controller!;
-    start.selection=const TextSelection.collapsed(offset:5);
-    await tester.pump();
-    tester.testTextInput.updateEditingValue(const TextEditingValue(
-      text:'06/0/2026',selection:TextSelection.collapsed(offset:4)));
-    await tester.pumpAndSettle();
-    expect(start.text,'06/0/2026');
-    expect(start.selection.extentOffset,4);
-    expect(tester.widget<TextField>(fields.last).controller!.text,'09/05/2026');
-    expect(selection!.start,DateTime(2026,4,6));
-    tester.testTextInput.updateEditingValue(const TextEditingValue(
-      text:'06/05/2026',selection:TextSelection.collapsed(offset:5)));
-    await tester.pumpAndSettle();
-    expect(selection!.start,DateTime(2026,5,6));
-    expect(selection!.end,DateTime(2026,5,9));
-  });
+  testWidgets(
+    'keyboard month corrections preserve the year and the other field',
+    (tester) async {
+      await mount(tester);
+      await tap(tester, find.byIcon(Icons.expand_more_rounded));
+      await tap(tester, modes.last);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.first, '06042026');
+      await tester.pumpAndSettle();
+      await tester.enterText(fields.last, '09052026');
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(fields.first);
+      final start = tester.widget<TextField>(fields.first).controller!;
+      start.selection = const TextSelection.collapsed(offset: 5);
+      await tester.pump();
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '06/0/2026',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(start.text, '06/0/2026');
+      expect(start.selection.extentOffset, 4);
+      expect(
+        tester.widget<TextField>(fields.last).controller!.text,
+        '09/05/2026',
+      );
+      expect(selection!.start, DateTime(2026, 4, 6));
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '06/05/2026',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(selection!.start, DateTime(2026, 5, 6));
+      expect(selection!.end, DateTime(2026, 5, 9));
+    },
+  );
 
   testWidgets('both modes enforce the first release and local today', (
     tester,
