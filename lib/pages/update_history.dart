@@ -10,7 +10,8 @@ import 'package:obtainium/components/app_details_container.dart';
 import 'package:obtainium/components/custom_app_bar.dart';
 import 'package:obtainium/components/empty_state_illustration.dart';
 import 'package:obtainium/components/history_calendar.dart';
-import 'package:obtainium/components/ui_widgets.dart' show ActionListTile, AppIcon, AppPageFab;
+import 'package:obtainium/components/ui_widgets.dart'
+    show ActionListTile, AppIcon, AppPageFab;
 import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/date_time_format.dart';
 import 'package:obtainium/layout_breakpoints.dart';
@@ -261,7 +262,10 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-              child: Text(tr('appsViewOptions'), style: theme.textTheme.titleLarge),
+              child: Text(
+                tr('appsViewOptions'),
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             M3eExpressiveSettingsCard(
               items: [
@@ -270,12 +274,20 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                     icon: option == _HistoryView.list
                         ? Icons.view_list_rounded
                         : Icons.calendar_month_rounded,
-                    label: tr(option == _HistoryView.list
-                        ? 'historyListView' : 'historyCalendarView'),
+                    label: tr(
+                      option == _HistoryView.list
+                          ? 'historyListView'
+                          : 'historyCalendarView',
+                    ),
                     trailing: option == _view
-                        ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
+                        ? Icon(
+                            Icons.check_rounded,
+                            color: theme.colorScheme.primary,
+                          )
                         : null,
-                    iconColor: option == _view ? theme.colorScheme.primary : null,
+                    iconColor: option == _view
+                        ? theme.colorScheme.primary
+                        : null,
                     onTap: () => Navigator.pop(sheet, option),
                   ),
               ],
@@ -432,7 +444,9 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
       illustration: filtered
           ? const AppFilterEmptyIllustration()
           : const AppUpdateHistoryEmptyIllustration(),
-      title: tr(filtered ? 'updateHistoryNoMatchingEntries' : 'updateHistoryEmpty'),
+      title: tr(
+        filtered ? 'updateHistoryNoMatchingEntries' : 'updateHistoryEmpty',
+      ),
     );
 
     return AnimatedTheme(

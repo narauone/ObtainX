@@ -20,23 +20,31 @@ class HistoryDateFormatter extends TextInputFormatter {
     final day = int.parse(text.substring(0, 2));
     final month = int.parse(text.substring(3, 5));
     final year = int.parse(text.substring(6));
-    if (year == 0 || month < 1 || month > 12 || day < 1 ||
-        day > DateUtils.getDaysInMonth(year, month)) return null;
+    if (year == 0 ||
+        month < 1 ||
+        month > 12 ||
+        day < 1 ||
+        day > DateUtils.getDaysInMonth(year, month)) {
+      return null;
+    }
     return DateTime(year, month, day);
   }
 
   static final _nonDigits = RegExp('[^0-9]');
 
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final raw = newValue.text;
-    final deleting = raw.length < oldValue.text.length;
     var digits = raw.replaceAll(_nonDigits, '');
+    final deleting = digits.length < oldValue.text.replaceAll(_nonDigits, '').length;
     if (digits.length > 8) return oldValue;
     if (digits.isEmpty) return TextEditingValue.empty;
 
     // Backspace after an automatic slash must also delete the preceding digit.
-    if (deleting && oldValue.text.endsWith('/') &&
+    if (oldValue.text.endsWith('/') &&
         raw == oldValue.text.substring(0, oldValue.text.length - 1)) {
       digits = digits.substring(0, digits.length - 1);
     }
@@ -48,8 +56,11 @@ class HistoryDateFormatter extends TextInputFormatter {
         if (digits.length >= 3 && int.parse(digits[2]) > 1) return oldValue;
         if (digits.length >= 4) {
           final month = int.parse(digits.substring(2, 4));
-          if (month < 1 || month > 12 ||
-              day > DateUtils.getDaysInMonth(2000, month)) return oldValue;
+          if (month < 1 ||
+              month > 12 ||
+              day > DateUtils.getDaysInMonth(2000, month)) {
+            return oldValue;
+          }
         }
       }
     }
@@ -59,12 +70,13 @@ class HistoryDateFormatter extends TextInputFormatter {
       if (i == 1 || i == 3) buffer.write('/');
     }
     final text = buffer.toString();
-    if (!deleting && digits.length == 8 && parse(text) == null) return oldValue;
+    if (digits.length == 8 && parse(text) == null) return oldValue;
     int offset(int value) {
       if (value < 0 || value >= raw.length) return text.length;
       final n = raw.substring(0, value).replaceAll(_nonDigits, '').length;
       return (n + (n >= 2 ? 1 : 0) + (n >= 4 ? 1 : 0)).clamp(0, text.length);
     }
+
     return TextEditingValue(
       text: text,
       selection: TextSelection(
@@ -108,6 +120,7 @@ class HistoryCalendar extends StatefulWidget {
 class _HistoryCalendarState extends State<HistoryCalendar> {
   final _start = TextEditingController();
   final _end = TextEditingController();
+  final _endFocus = FocusNode();
   late DateTime _month;
   DateTime? _anchor;
   bool _expanded = false;
@@ -146,6 +159,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   void dispose() {
     _start.dispose();
     _end.dispose();
+    _endFocus.dispose();
     super.dispose();
   }
 
@@ -188,23 +202,35 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
   }
 
   Widget _field(TextEditingController controller, String label) {
+    final from = _rangeMode && controller == _start;
     return TextField(
       controller: controller,
+      focusNode: controller == _end ? _endFocus : null,
       keyboardType: TextInputType.number,
       inputFormatters: const [HistoryDateFormatter()],
       textDirection: TextDirection.ltr,
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      textInputAction: TextInputAction.done,
+      textInputAction: from ? TextInputAction.next : TextInputAction.done,
       style: Theme.of(context).textTheme.bodyMedium,
       decoration: appPageOutlinedInputDecoration(
         context,
         labelText: label,
         hintText: 'DD/MM/YYYY',
         isDense: true,
-      ),
+      ).copyWith(floatingLabelBehavior: FloatingLabelBehavior.always),
       onChanged: (value) {
-        if (value.length == 10 && (!_rangeMode ||
-            (_start.text.length == 10 && _end.text.length == 10))) {
+        if (from && value.length == 10 && _end.text.isEmpty) {
+          _month = HistoryDateFormatter.parse(value)!;
+          _endFocus.requestFocus();
+          setState(() {
+            _editing = true;
+            _error = null;
+          });
+          return;
+        }
+        if (value.length == 10 &&
+            (!_rangeMode ||
+                (_start.text.length == 10 && _end.text.length == 10))) {
           _submit();
           return;
         }
@@ -215,7 +241,9 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
           });
         }
       },
-      onSubmitted: (_) => _submit(),
+      onSubmitted: (_) {
+        if (!from || _end.text.isNotEmpty) _submit();
+      },
     );
   }
 
@@ -239,7 +267,9 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
         ? HistoryDateFormatter.format(range.start)
         : '${HistoryDateFormatter.format(range.start)} – ${HistoryDateFormatter.format(range.end)}';
     final expandButton = IconButton(
-      tooltip: _expanded ? locale.expandedIconTapHint : locale.collapsedIconTapHint,
+      tooltip: _expanded
+          ? locale.expandedIconTapHint
+          : locale.collapsedIconTapHint,
       icon: AnimatedRotation(
         turns: _expanded ? 0.5 : 0,
         duration: duration,
@@ -262,21 +292,42 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                           padding: const EdgeInsetsDirectional.only(start: 8),
                           child: Row(
                             children: [
-                              Icon(_rangeMode ? Icons.date_range_rounded : Icons.calendar_month_rounded,
-                                color: theme.colorScheme.primary),
+                              Icon(
+                                _rangeMode
+                                    ? Icons.date_range_rounded
+                                    : Icons.calendar_month_rounded,
+                                color: theme.colorScheme.primary,
+                              ),
                               const SizedBox(width: 12),
-                              Expanded(child: Text(summary, style: theme.textTheme.titleSmall)),
+                              Expanded(
+                                child: Text(
+                                  summary,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       )
                     : AppSegmentedButton<bool>(
                         selected: {_rangeMode},
-                        style: const ButtonStyle(padding: WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(vertical: 14, horizontal: 4))),
+                        style: const ButtonStyle(
+                          padding: WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                          ),
+                        ),
                         segments: [
-                          ButtonSegment(value: false, label: Text(dayLabel, textAlign: TextAlign.center)),
-                          ButtonSegment(value: true, label: Text(rangeLabel, textAlign: TextAlign.center)),
+                          ButtonSegment(
+                            value: false,
+                            label: Text(dayLabel, textAlign: TextAlign.center),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(
+                              rangeLabel,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                         ],
                         onSelectionChanged: (modes) {
                           if (_rangeMode == modes.single) return;
@@ -295,23 +346,34 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
             ],
           ),
           if (_expanded) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             LayoutBuilder(
               builder: (context, constraints) {
-                final start = _field(_start, _rangeMode
-                    ? locale.dateRangeStartLabel : locale.dateInputLabel);
+                final start = _field(
+                  _start,
+                  _rangeMode
+                      ? locale.dateRangeStartLabel
+                      : locale.dateInputLabel,
+                );
                 final end = _field(_end, locale.dateRangeEndLabel);
-                final stack = constraints.maxWidth <
-                    kMinInteractiveDimension + MediaQuery.textScalerOf(context).scale(232);
+                final stack =
+                    constraints.maxWidth <
+                    kMinInteractiveDimension +
+                        MediaQuery.textScalerOf(context).scale(232);
                 return Row(
                   children: [
                     Expanded(
-                      child: !_rangeMode ? start : stack
+                      child: !_rangeMode
+                          ? start
+                          : stack
                           ? Column(spacing: 8, children: [start, end])
-                          : Row(spacing: 8, children: [
-                              Expanded(child: start),
-                              Expanded(child: end),
-                            ]),
+                          : Row(
+                              spacing: 8,
+                              children: [
+                                Expanded(child: start),
+                                Expanded(child: end),
+                              ],
+                            ),
                     ),
                     if (_editing)
                       IconButton(
@@ -374,8 +436,9 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
     final theme = Theme.of(context);
     final today = DateUtils.dateOnly(DateTime.now());
     final start = locale.firstDayOfWeekIndex;
-    final hasCounts = widget.counts.keys.any((date) =>
-        date.month == _month.month && date.year == _month.year);
+    final hasCounts = widget.counts.keys.any(
+      (date) => date.month == _month.month && date.year == _month.year,
+    );
     return Column(
       children: [
         Row(
@@ -427,7 +490,11 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                     if (day < 1 || day > days)
                       const SizedBox.shrink()
                     else
-                      _day(DateTime(_month.year, _month.month, day), today, hasCounts),
+                      _day(
+                        DateTime(_month.year, _month.month, day),
+                        today,
+                        hasCounts,
+                      ),
                 ],
               ),
           ],
@@ -465,22 +532,36 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
           onTap: () => _pick(day),
           customBorder: const StadiumBorder(),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Stack(
                   alignment: Alignment.center,
                   children: [
+                    // Fill the table cell so the selection band joins adjacent dates.
+                    const SizedBox(width: double.infinity),
                     if (selected && range != null && range.start != range.end)
                       Positioned.fill(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(child: ColoredBox(color: day == range.start
-                                ? Colors.transparent : scheme.secondaryContainer)),
-                            Expanded(child: ColoredBox(color: day == range.end
-                                ? Colors.transparent : scheme.secondaryContainer)),
+                            Expanded(
+                              child: ColoredBox(
+                                color: day == range.start
+                                    ? Colors.transparent
+                                    : scheme.secondaryContainer,
+                              ),
+                            ),
+                            Expanded(
+                              child: ColoredBox(
+                                color: day == range.end
+                                    ? Colors.transparent
+                                    : scheme.secondaryContainer,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -492,15 +573,23 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                         height: 34,
                         decoration: ShapeDecoration(
                           color: edge ? scheme.primary : Colors.transparent,
-                          shape: CircleBorder(side: day == today && !edge
-                              ? BorderSide(color: scheme.primary) : BorderSide.none),
+                          shape: CircleBorder(
+                            side: day == today && !edge
+                                ? BorderSide(color: scheme.primary)
+                                : BorderSide.none,
+                          ),
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(locale.formatDecimal(day.day),
+                          child: Text(
+                            locale.formatDecimal(day.day),
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: color, fontWeight: edge || day == today
-                                  ? FontWeight.w700 : FontWeight.w500)),
+                              color: color,
+                              fontWeight: edge || day == today
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -515,8 +604,12 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                       maintainState: true,
                       maintainAnimation: true,
                       child: Badge(
-                        backgroundColor: edge ? scheme.primary : scheme.tertiaryContainer,
-                        textColor: edge ? scheme.onPrimary : scheme.onTertiaryContainer,
+                        backgroundColor: edge
+                            ? scheme.primary
+                            : scheme.tertiaryContainer,
+                        textColor: edge
+                            ? scheme.onPrimary
+                            : scheme.onTertiaryContainer,
                         label: Text(number ?? ''),
                       ),
                     ),

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/history_calendar.dart';
@@ -18,28 +17,45 @@ void main() {
     expect(historySelection(null, feb), DateTimeRange(start: feb, end: feb));
   });
 
-  test('DD/MM/YYYY inserts slashes and rejects invalid days, months and years', () {
-    const formatter = HistoryDateFormatter();
-    TextEditingValue type(String text, [TextEditingValue old = TextEditingValue.empty]) =>
-        formatter.formatEditUpdate(old, TextEditingValue(
-          text: text, selection: TextSelection.collapsed(offset: text.length),
-        ));
-    var value = TextEditingValue.empty;
-    for (final digit in '26012026'.split('')) {
-      value = type(value.text + digit, value);
-    }
-    expect(value.text, '26/01/2026');
-    expect(value.selection.baseOffset, 10);
-    expect(type('2a6').text, '26/');
-    expect(type('2601').text, '26/01/');
-    expect(type('26/01', type('2601')).text, '26/0');
-    expect(type('29022024').text, '29/02/2024');
-    for (final invalid in ['00', '32', '0113', '3104', '29022025', '01010000', '260120261']) {
-      expect(type(invalid).text, isEmpty, reason: invalid);
-    }
-    expect(HistoryDateFormatter.parse('29/02/2025'), isNull);
-    expect(HistoryDateFormatter.parse('29/02/2024'), feb);
-  });
+  test(
+    'DD/MM/YYYY inserts slashes and rejects invalid days, months and years',
+    () {
+      const formatter = HistoryDateFormatter();
+      TextEditingValue type(
+        String text, [
+        TextEditingValue old = TextEditingValue.empty,
+      ]) => formatter.formatEditUpdate(
+        old,
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      var value = TextEditingValue.empty;
+      for (final digit in '26012026'.split('')) {
+        value = type(value.text + digit, value);
+      }
+      expect(value.text, '26/01/2026');
+      expect(value.selection.baseOffset, 10);
+      expect(type('2a6').text, '26/');
+      expect(type('2601').text, '26/01/');
+      expect(type('26/01', type('2601')).text, '26/0');
+      expect(type('29022024').text, '29/02/2024');
+      for (final invalid in [
+        '00',
+        '32',
+        '0113',
+        '3104',
+        '29022025',
+        '01010000',
+        '260120261',
+      ]) {
+        expect(type(invalid).text, isEmpty, reason: invalid);
+      }
+      expect(HistoryDateFormatter.parse('29/02/2025'), isNull);
+      expect(HistoryDateFormatter.parse('29/02/2024'), feb);
+    },
+  );
 
   DateTimeRange? selection;
   Future<void> mount(
@@ -113,7 +129,9 @@ void main() {
     expect(selection, isNull);
   });
 
-  testWidgets('numeric date fields validate, filter and clear independently', (tester) async {
+  testWidgets('numeric date fields validate, filter and clear independently', (
+    tester,
+  ) async {
     await mount(tester);
     await tap(tester, find.byIcon(Icons.expand_more_rounded));
     final fields = find.byType(TextField);
