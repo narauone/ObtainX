@@ -722,15 +722,22 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                               builder: (context, constraints) {
                                 // Use the space below the calendar, independent
                                 // of scroll offset, leaving room for the label.
-                                final space = constraints.viewportMainAxisExtent -
+                                final space =
+                                    constraints.viewportMainAxisExtent -
                                     constraints.precedingScrollExtent -
                                     MediaQuery.paddingOf(context).bottom;
-                                final size = (space - 112).clamp(80.0, 160.0).toDouble();
+                                final size = (space - 112)
+                                    .clamp(80.0, 160.0)
+                                    .toDouble();
                                 return SliverFillRemaining(
                                   hasScrollBody: false,
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    child: Center(child: emptyState(illustrationSize: size)),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    child: Center(
+                                      child: emptyState(illustrationSize: size),
+                                    ),
                                   ),
                                 );
                               },

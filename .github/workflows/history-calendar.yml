@@ -343,6 +343,27 @@ jobs:
                 expect(tester.getTopLeft(snack).dy,top);
                 await tester.pump(const Duration(seconds:5));
                 await tester.pumpAndSettle();
+                data.seed();
+                await tester.pumpAndSettle();
+                await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-1350));
+                await tester.pumpAndSettle();
+                final scroll = tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;
+                expect(scroll.offset, greaterThan(800));
+                tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+                addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+                await tester.pumpAndSettle();
+                await tap(fab);
+                expect(find.ancestor(of:find.byType(AlertDialog),matching:find.byType(BackdropFilter)),findsNothing);
+                await tester.tap(find.text('Delete').last);
+                for(var step=0;step<40;step++){
+                  await tester.pump(const Duration(milliseconds:20));
+                  expect(find.byType(HistoryDissolve),findsNothing);
+                }
+                expect(scroll.offset,0);
+                expect(data.rows,isEmpty);
+                expect(snack,findsOneWidget);
+                await tester.pump(const Duration(seconds:5));
+                await tester.pumpAndSettle();
                 await tester.pumpWidget(const SizedBox.shrink());
               });
             }
