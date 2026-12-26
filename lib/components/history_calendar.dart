@@ -274,7 +274,10 @@ class HistoryCalendarState extends State<HistoryCalendar>
       duration: kM3eGroupExpandDuration,
       reverseDuration: kM3eGroupCollapseDuration,
     );
-    _height = CurvedAnimation(parent: _expansion, curve: kM3eGroupTransitionCurve);
+    _height = CurvedAnimation(
+      parent: _expansion,
+      curve: kM3eGroupTransitionCurve,
+    );
     _startFocus.addListener(_focusChanged);
     _endFocus.addListener(_focusChanged);
     _rangeMode = widget.range?.start != widget.range?.end;
@@ -616,61 +619,67 @@ class HistoryCalendarState extends State<HistoryCalendar>
             sizeFactor: _height,
             alignment: Alignment.topCenter,
             child: !_expanded && _expansion.isDismissed
-              ? const SizedBox(width: double.infinity)
-              : IgnorePointer(
-                ignoring: !_expanded,
-                child: Column(children: [
-            const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final start = _field(
-                  _start,
-                  _rangeMode
-                      ? locale.dateRangeStartLabel
-                      : locale.dateInputLabel,
-                );
-                final end = _field(_end, locale.dateRangeEndLabel);
-                final stack =
-                    constraints.maxWidth <
-                    kMinInteractiveDimension +
-                        MediaQuery.textScalerOf(context).scale(232);
-                return Row(
-                  children: [
-                    Expanded(
-                      child: !_rangeMode
-                          ? start
-                          : stack
-                          ? Column(spacing: 8, children: [start, end])
-                          : Row(
-                              spacing: 8,
+                ? const SizedBox(width: double.infinity)
+                : IgnorePointer(
+                    ignoring: !_expanded,
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 16),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final start = _field(
+                              _start,
+                              _rangeMode
+                                  ? locale.dateRangeStartLabel
+                                  : locale.dateInputLabel,
+                            );
+                            final end = _field(_end, locale.dateRangeEndLabel);
+                            final stack =
+                                constraints.maxWidth <
+                                kMinInteractiveDimension +
+                                    MediaQuery.textScalerOf(context).scale(232);
+                            return Row(
                               children: [
-                                Expanded(child: start),
-                                Expanded(child: end),
+                                Expanded(
+                                  child: !_rangeMode
+                                      ? start
+                                      : stack
+                                      ? Column(
+                                          spacing: 8,
+                                          children: [start, end],
+                                        )
+                                      : Row(
+                                          spacing: 8,
+                                          children: [
+                                            Expanded(child: start),
+                                            Expanded(child: end),
+                                          ],
+                                        ),
+                                ),
+                                if (_editing ||
+                                    (range == null &&
+                                        (_startFocus.hasFocus ||
+                                            _endFocus.hasFocus)))
+                                  IconButton(
+                                    tooltip: locale.okButtonLabel,
+                                    icon: const Icon(Icons.check_rounded),
+                                    onPressed: _canApply ? _submit : null,
+                                  )
+                                else if (range != null)
+                                  IconButton(
+                                    tooltip: locale.clearButtonTooltip,
+                                    icon: const Icon(Icons.clear_rounded),
+                                    onPressed: () => _select(null),
+                                  ),
                               ],
-                            ),
+                            );
+                          },
+                        ),
+                        _feedback(theme, locale, reduce),
+                        _calendar(locale),
+                      ],
                     ),
-                    if (_editing ||
-                        (range == null &&
-                            (_startFocus.hasFocus || _endFocus.hasFocus)))
-                      IconButton(
-                        tooltip: locale.okButtonLabel,
-                        icon: const Icon(Icons.check_rounded),
-                        onPressed: _canApply ? _submit : null,
-                      )
-                    else if (range != null)
-                      IconButton(
-                        tooltip: locale.clearButtonTooltip,
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _select(null),
-                      ),
-                  ],
-                );
-              },
-            ),
-            _feedback(theme, locale, reduce),
-            _calendar(locale),
-          ]),
-          ),
+                  ),
           ),
         ],
       ),

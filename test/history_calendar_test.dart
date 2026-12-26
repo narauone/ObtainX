@@ -276,7 +276,9 @@ void main() {
     expect(selection, isNull);
   });
 
-  testWidgets('a partial range is never a confirmed single day', (tester) async {
+  testWidgets('a partial range is never a confirmed single day', (
+    tester,
+  ) async {
     await mount(tester);
     final toggle = find.byIcon(Icons.expand_more_rounded);
     await tap(tester, toggle);

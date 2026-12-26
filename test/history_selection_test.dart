@@ -34,29 +34,38 @@ void main() {
         installedAt: day,
       );
 
-  test('delete only confirmed ids, preserving other dates, apps and new arrivals', () async {
-    final date = DateTime(2026, 12, 24);
-    await db.record(entry(date));
-    await db.record(entry(date, package: 'b'));
-    await db.record(entry(DateTime(2026, 12, 25)));
-    final matches = await db.getEntries(query: 'App a');
-    final ids = {for (final row in matches) if (row.installedAt == date) row.id!};
-    expect(ids,hasLength(1));
-    await db.record(entry(DateTime(2026, 12, 24, 20)));
-    final before = db.revision;
-    expect(await db.deleteEntries({}), 0);
-    expect(db.revision, before);
-    expect(await db.deleteEntries(ids), 1);
-    expect(await db.deleteEntries(ids), 0);
-    expect(db.revision, before + 1);
-    await db.close();
-    final remaining = await db.getEntries();
-    expect(remaining, hasLength(3));
-    expect(remaining.where((row) => row.packageId == 'org.example.b'), hasLength(1));
-    expect(remaining.any((row) => ids.contains(row.id)), isFalse);
-    expect(await db.clear(), 3);
-    expect(await db.getEntries(), isEmpty);
-  });
+  test(
+    'delete only confirmed ids, preserving other dates, apps and new arrivals',
+    () async {
+      final date = DateTime(2026, 12, 24);
+      await db.record(entry(date));
+      await db.record(entry(date, package: 'b'));
+      await db.record(entry(DateTime(2026, 12, 25)));
+      final matches = await db.getEntries(query: 'App a');
+      final ids = {
+        for (final row in matches)
+          if (row.installedAt == date) row.id!,
+      };
+      expect(ids, hasLength(1));
+      await db.record(entry(DateTime(2026, 12, 24, 20)));
+      final before = db.revision;
+      expect(await db.deleteEntries({}), 0);
+      expect(db.revision, before);
+      expect(await db.deleteEntries(ids), 1);
+      expect(await db.deleteEntries(ids), 0);
+      expect(db.revision, before + 1);
+      await db.close();
+      final remaining = await db.getEntries();
+      expect(remaining, hasLength(3));
+      expect(
+        remaining.where((row) => row.packageId == 'org.example.b'),
+        hasLength(1),
+      );
+      expect(remaining.any((row) => ids.contains(row.id)), isFalse);
+      expect(await db.clear(), 3);
+      expect(await db.getEntries(), isEmpty);
+    },
+  );
 
   test('a large selection commits once and keeps unselected rows', () async {
     final base = DateTime(2026, 3, 6);

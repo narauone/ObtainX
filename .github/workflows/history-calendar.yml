@@ -207,7 +207,9 @@ jobs:
             Future<List<UpdateHistoryEntry>> getEntries({
               String? query, String? packageId, String? listingKey,
               UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
-            }) async => rows;
+            }) async => rows.where((r)=>
+              (trigger==null||trigger==r.trigger) && (eventType==null||r.eventType==eventType)
+              && (query==null||query.isEmpty||r.appName.contains(query))).toList();
             int globalClears=0;
             @override Future<int> deleteEntries(Set<int> ids) async {
               final before=rows.length;
@@ -369,6 +371,38 @@ jobs:
                 expect(data.rows.map((e)=>e.id).toList(),other);
                 expect(find.byType(Badge),findsNothing);
                 await tester.pump(const Duration(seconds:4));
+                await tester.pumpAndSettle();
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                await tap(find.text('Manual').first);
+                await tester.enterText(fields.first,'06032026');
+                await tester.pumpAndSettle();
+                expect(del,findsNothing);
+                await tester.enterText(fields.last,'26122026');
+                await tester.pumpAndSettle();
+                final remainingAuto=data.rows.where((r)=>r.trigger!=UpdateHistoryTrigger.manual).map((r)=>r.id).toList();
+                expect(remainingAuto,isNotEmpty);
+                await tap(del);
+                await tap(find.text('Delete').last);
+                expect(data.rows.map((r)=>r.id).toList(),remainingAuto);
+                expect(data.globalClears,0);
+                await tester.pump(const Duration(seconds:4));
+                await tester.pumpAndSettle();
+                await tap(find.text('Manual').first);
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                await tester.enterText(fields.first,'06032026');
+                await tester.pumpAndSettle();
+                await tester.enterText(fields.last,'26122026');
+                await tester.pumpAndSettle();
+                await tap(del);
+                await shot('fullDates');
+                await tap(find.text('Delete').last);
+                expect(data.rows,isEmpty);
+                expect(data.globalClears,0);
+                await shot('emptyAfterDates');
+                expect(find.text('No update history yet'),findsOneWidget);
+                await tester.pump(const Duration(seconds:4));
+                await tester.pumpAndSettle();
+                data.seed();
                 await tester.pumpAndSettle();
                 await tap(find.byIcon(Icons.more_vert_rounded));
                 await tap(find.text('List').last);

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show FlutterView, ImageFilter;
 
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/app_bottom_sheet.dart';
@@ -181,7 +181,10 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     super.dispose();
   }
 
-  Future<void> _loadEntries({bool afterClear = false, bool resetDates = false}) async {
+  Future<void> _loadEntries({
+    bool afterClear = false,
+    bool resetDates = false,
+  }) async {
     if (_clearing && !afterClear) return;
     final int generation = ++_loadGeneration;
     final UpdateHistoryProvider provider = context
@@ -215,8 +218,13 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     }
   }
 
-  Future<void> _confirmAndClearHistory(BuildContext page, List<_DayGroup> groups) async {
-    if (_clearing || _loadedGeneration != _loadGeneration || groups.isEmpty) return;
+  Future<void> _confirmAndClearHistory(
+    BuildContext page,
+    List<_DayGroup> groups,
+  ) async {
+    if (_clearing || _loadedGeneration != _loadGeneration || groups.isEmpty) {
+      return;
+    }
     final calendar = _view == _HistoryView.calendar;
     final range = _range;
     final ids = <int>{};
@@ -259,28 +267,39 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
             contentPadding: appDialogContentPadding,
             scrollable: true,
             content: selection != null
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(selection, textDirection: TextDirection.ltr,
-                        style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(color: scheme.primary)),
-                    const SizedBox(height: 8),
-                    Text(tr('historySelectionCount', args: [locale.formatDecimal(ids.length)])),
-                    const SizedBox(height: 8),
-                    Text(tr('historyDeleteWarning')),
-                  ],
-                )
-              : Text(
-              filteredToApp
-                  ? tr(
-                      'clearUpdateHistoryForAppConfirm',
-                      args: [
-                        _activeAppNameFilter ?? _activePackageIdFilter ?? '',
-                      ],
-                    )
-                  : tr('clearUpdateHistoryConfirm'),
-            ),
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        selection,
+                        textDirection: TextDirection.ltr,
+                        style: Theme.of(dialogContext).textTheme.titleMedium
+                            ?.copyWith(color: scheme.primary),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr(
+                          'historySelectionCount',
+                          args: [locale.formatDecimal(ids.length)],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(tr('historyDeleteWarning')),
+                    ],
+                  )
+                : Text(
+                    filteredToApp
+                        ? tr(
+                            'clearUpdateHistoryForAppConfirm',
+                            args: [
+                              _activeAppNameFilter ??
+                                  _activePackageIdFilter ??
+                                  '',
+                            ],
+                          )
+                        : tr('clearUpdateHistoryConfirm'),
+                  ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -337,7 +356,8 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (deleted > 0 && calendar) {
       if (!page.mounted) return;
-      final bar = buildAppSnackBar(context,
+      final bar = buildAppSnackBar(
+        context,
         tr('historyDeletedCount', args: [locale.formatDecimal(deleted)]),
         theme: Theme.of(page),
         duration: const Duration(seconds: 3),
@@ -580,10 +600,13 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
             : 'historyEmptyRange';
       }
       if (awaitingDate && _groups.isNotEmpty) return 'historyChooseDate';
-      return _hasActiveFilters ? 'updateHistoryNoMatchingEntries' : 'updateHistoryEmpty';
+      return _hasActiveFilters
+          ? 'updateHistoryNoMatchingEntries'
+          : 'updateHistoryEmpty';
     }
 
-    final reduce = reduceVisualEffects || MediaQuery.disableAnimationsOf(context);
+    final reduce =
+        reduceVisualEffects || MediaQuery.disableAnimationsOf(context);
     Widget emptyState({double illustrationSize = 160}) => _HistoryEmptyState(
       illustrationSize: illustrationSize,
       title: tr(emptyLabel()),
@@ -683,11 +706,15 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
               child: Scaffold(
                 resizeToAvoidBottomInset: false,
                 backgroundColor: scheme.surface,
-                floatingActionButton: groups.isNotEmpty && !_clearing && _loadedGeneration == _loadGeneration
+                floatingActionButton:
+                    groups.isNotEmpty &&
+                        !_clearing &&
+                        _loadedGeneration == _loadGeneration
                     ? AppPageFab(
                         heroTag: 'update_history_clear',
                         tooltip: tr(calendar ? 'delete' : 'clearUpdateHistory'),
-                        onPressed: () => _confirmAndClearHistory(themedContext, groups),
+                        onPressed: () =>
+                            _confirmAndClearHistory(themedContext, groups),
                         child: const Icon(Icons.delete_sweep_outlined),
                       )
                     : null,
@@ -774,11 +801,18 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                             HistoryCalendar(
                                               key: _calendarKey,
                                               onDraftChanged: (draft) {
-                                                if (_hasDraft != draft) setState(() => _hasDraft = draft);
+                                                if (_hasDraft != draft) {
+                                                  setState(
+                                                    () => _hasDraft = draft,
+                                                  );
+                                                }
                                               },
                                               onExpandedChanged: (expanded) {
                                                 if (expanded) _notice?.close();
-                                                setState(() => _calendarExpanded = expanded);
+                                                setState(
+                                                  () => _calendarExpanded =
+                                                      expanded,
+                                                );
                                               },
                                               counts: _counts,
                                               range: _range,
@@ -807,26 +841,38 @@ class _UpdateHistoryPageState extends State<UpdateHistoryPage>
                                     constraints.viewportMainAxisExtent -
                                     constraints.precedingScrollExtent -
                                     MediaQuery.paddingOf(context).bottom;
-                                final size = (space - 112).clamp(80.0, 160.0).toDouble();
+                                final size = (space - 112)
+                                    .clamp(80.0, 160.0)
+                                    .toDouble();
                                 // On short screens wait for the message to
                                 // leave instead of drawing a label beneath it.
-                                final show = !(_calendarExpanded && awaitingDate) &&
+                                final show =
+                                    !(_calendarExpanded && awaitingDate) &&
                                     (_notice == null || space >= 400);
                                 final content = show
-                                  ? emptyState(illustrationSize: size)
-                                  : const SizedBox.shrink();
+                                    ? emptyState(illustrationSize: size)
+                                    : const SizedBox.shrink();
                                 return SliverFillRemaining(
                                   hasScrollBody: false,
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
                                     child: Center(
-                                      child: reduce ? content : AnimatedSwitcher(
-                                        duration: const Duration(milliseconds: 300),
-                                        reverseDuration: const Duration(milliseconds: 220),
-                                        switchInCurve: kM3eGroupTransitionCurve,
-                                        switchOutCurve: Curves.easeInOut,
-                                        child: content,
-                                      ),
+                                      child: reduce
+                                          ? content
+                                          : AnimatedSwitcher(
+                                              duration: const Duration(
+                                                milliseconds: 300,
+                                              ),
+                                              reverseDuration: const Duration(
+                                                milliseconds: 220,
+                                              ),
+                                              switchInCurve:
+                                                  kM3eGroupTransitionCurve,
+                                              switchOutCurve: Curves.easeInOut,
+                                              child: content,
+                                            ),
                                     ),
                                   ),
                                 );

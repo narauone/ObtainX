@@ -559,7 +559,10 @@ CREATE TABLE IF NOT EXISTS $updateHistoryTable (
           const batchSize = 500;
           for (var i = 0; i < selected.length; i += batchSize) {
             final end = i + batchSize;
-            final batch = selected.sublist(i, end < selected.length ? end : null);
+            final batch = selected.sublist(
+              i,
+              end < selected.length ? end : null,
+            );
             final marks = List.filled(batch.length, '?').join(',');
             total += await txn.delete(
               updateHistoryTable,
