@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    if: "${{ !contains(github.event.head_commit.message, '[baseline]') }}"
+    if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[visual]') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +35,7 @@ jobs:
           name: formatting
           path: formatting.patch
   regression:
+    if: "${{ !contains(github.event.head_commit.message, '[visual]') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +49,7 @@ jobs:
       - run: flutter pub get
       - run: flutter test --no-pub --reporter expanded
   apk:
-    if: "${{ !contains(github.event.head_commit.message, '[baseline]') }}"
+    if: "${{ !contains(github.event.head_commit.message, '[baseline]') && !contains(github.event.head_commit.message, '[visual]') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -96,3 +97,108 @@ jobs:
           name: ObtainX-Calendar-Dev2-arm64-v8a
           path: ObtainX-Calendar-Dev2-arm64-v8a.apk
           if-no-files-found: error
+  preview:
+    if: contains(github.event.head_commit.message, '[visual]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Render Update History at mobile sizes
+        run: |
+          cp "$(fc-match -f '%{file}' 'DejaVu Sans')" ui.ttf
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" icons.otf
+          cat > test/preview_history_test.dart <<'DART'
+          import 'dart:convert';
+          import 'dart:io';
+          import 'dart:typed_data';
+          import 'package:flutter/services.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:material_ui/material_ui.dart';
+          import 'package:easy_localization/easy_localization.dart';
+          import 'package:obtainium/pages/update_history.dart';
+          import 'package:obtainium/components/empty_state_illustration.dart';
+          import 'package:obtainium/providers/apps_provider.dart';
+          import 'package:obtainium/providers/settings_provider.dart';
+          import 'package:obtainium/providers/update_history_provider.dart';
+          import 'package:obtainium/theme.dart';
+          import 'package:provider/provider.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          
+          class Data extends UpdateHistoryProvider {
+            @override
+            Future<List<UpdateHistoryEntry>> getEntries({
+              String? query, String? packageId, String? listingKey,
+              UpdateHistoryTrigger? trigger, UpdateHistoryEventType? eventType, int? limit,
+            }) async => [];
+          }
+          class Labels extends AssetLoader {
+            @override
+            Future<Map<String, dynamic>> load(String path, Locale locale) async =>
+              jsonDecode(File('assets/translations/en.json').readAsStringSync());
+          }
+          void main() {
+            TestWidgetsFlutterBinding.ensureInitialized();
+            setUpAll(() async {
+              SharedPreferences.setMockInitialValues({});
+              await EasyLocalization.ensureInitialized();
+              for (final pair in {'UI': 'ui.ttf','MaterialIcons': 'icons.otf'}.entries) {
+                final loader = FontLoader(pair.key);
+                loader.addFont(Future.value(ByteData.sublistView(File(pair.value).readAsBytesSync())));
+                await loader.load();
+              }
+            });
+            for (final dark in [true,false]) {
+              testWidgets('Check real menu, calendar and illustration $dark', (tester) async {
+                final width = dark ? 384.0 : 340.0;
+                tester.view.devicePixelRatio = 1;
+                tester.view.physicalSize = Size(width, 840);
+                final settings = SettingsProvider()..prefs = await SharedPreferences.getInstance();
+                await tester.pumpWidget(
+                  EasyLocalization(supportedLocales: const [Locale('en')], startLocale: const Locale('en'),
+                    path: 'assets/translations', assetLoader: Labels(),
+                    child: Builder(builder: (c) => MultiProvider(providers:[
+                      ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+                      ChangeNotifierProvider<AppsProvider>(create: (_) => AppsProvider(isBg: true)),
+                      ChangeNotifierProvider<UpdateHistoryProvider>(create: (_) => Data()),
+                    ],child: MaterialApp(
+                      localizationsDelegates:[...c.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
+                      locale:c.locale, supportedLocales:c.supportedLocales,
+                      theme:buildObtainiumTheme(ColorScheme.fromSeed(seedColor:dark ? const Color(0xff6876af) : const Color(0xff196754),brightness:dark ? Brightness.dark : Brightness.light),'UI'),
+                      home:const UpdateHistoryPage(),
+                    )))));
+                Future<void> shot(String name) async {
+                  await tester.pumpAndSettle();
+                  await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/$dark-$name.png'));
+                }
+                Future<void> tap(Finder f) async {await tester.tap(f); await tester.pumpAndSettle();}
+                await shot('list');
+                await tap(find.byIcon(Icons.more_vert_rounded));
+                await shot('menu');
+                await tap(find.byIcon(Icons.calendar_month_rounded).last);
+                await shot('closed');
+                expect(find.byType(AppUpdateHistoryEmptyIllustration),findsOneWidget);
+                await tap(find.byIcon(Icons.expand_more_rounded));
+                await shot('open');
+                await tap(find.text('15'));
+                await shot('day');
+                expect(find.byType(AppFilterEmptyIllustration),findsOneWidget);
+                await tap(find.text('Date range'));
+                await tap(find.text('9'));
+                await tap(find.text('18'));
+                await shot('range');
+              });
+            }
+          }
+          DART
+          flutter test --no-pub --update-goldens test/preview_history_test.dart --reporter expanded
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: rendered-history
+          path: test/previews/
